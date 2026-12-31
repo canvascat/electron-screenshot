@@ -1,0 +1,9 @@
+msg=$(head -n 1 "$1")
+if echo "$msg" | grep -qE '^(Merge |Revert |fixup! |squash! )'; then
+  exit 0
+fi
+if ! echo "$msg" | grep -qE '^:[a-z0-9_+-]+: [a-z]+\([a-z0-9_-]+\): .+'; then
+  echo "提交信息不符合规范，请使用格式: :<gitmoji>: <type>(<scope>): <简体中文描述>" >&2
+  echo "示例: :sparkles: feat(ui): 新增文字标注功能" >&2
+  exit 1
+fi
