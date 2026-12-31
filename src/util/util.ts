@@ -36,24 +36,6 @@ export function rafThrottle<T extends (...args: any[]) => unknown>(fn: T): Throt
   return throttled;
 }
 
-export function debounce<T extends (...args: any[]) => unknown>(fn: T, wait = 100) {
-  let timer: Nullable<ReturnType<typeof setTimeout>> = null;
-  const debounced = (...args: Parameters<T>) => {
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      fn(...args);
-    }, wait);
-  };
-  debounced.cancel = () => {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
-  };
-  return debounced;
-}
-
 export function pointDistance([x0, y0]: Point, [x1, y1]: Point) {
   return Math.hypot(x1 - x0, y1 - y0);
 }

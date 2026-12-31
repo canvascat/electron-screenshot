@@ -46,13 +46,19 @@
     </div>
 
     <div v-if="color !== undefined" class="grid h-8 w-48 grid-cols-[repeat(12,16px)]">
-      <button
-        type="button"
-        class="col-span-2 row-span-2 m-auto h-[26px] w-[26px] rounded border border-slate-300 p-0"
-        :style="{ backgroundColor: color }"
-        :title="`当前颜色 ${color}（点击展开拾色器）`"
-        @click="togglePicker()"
-      ></button>
+      <label
+        class="relative col-span-2 row-span-2 m-auto block h-[26px] w-[26px] cursor-pointer overflow-hidden rounded border border-slate-300"
+        :style="{ backgroundColor: normalizedColor }"
+        :title="`当前颜色 ${normalizedColor}（点击打开系统拾色器）`"
+      >
+        <input
+          type="color"
+          class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          :value="normalizedColor"
+          aria-label="自定义颜色"
+          @input="handleColorInput"
+        />
+      </label>
       <button
         v-for="c in COLORS"
         :key="c"
@@ -62,12 +68,6 @@
         :style="{ backgroundColor: c }"
         @click="$emit('update:color', c)"
       ></button>
-      <color-pick
-        v-if="colorPickVisibility"
-        v-model="refColor"
-        v-click-outside="hide"
-        :reference="popperRef"
-      />
     </div>
   </div>
 </template>
@@ -76,17 +76,16 @@
 import { createPopper } from "@popperjs/core";
 import type { Instance as PopperInstance } from "@popperjs/core";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { ClickOutside as vClickOutside } from "src/directives";
 import { hsvFormatHex } from "src/util/color";
 import { PRESET_FONT_SIZES, PRESET_MOSAIC_WIDTHS, PRESET_WIDTHS } from "src/util/const";
-import { debounce } from "src/util/util";
-import ColorPick from "./color-pick.vue";
 
 const COLORS = [
   "#000000",
   ...Array.from({ length: 18 }, (_, i) => hsvFormatHex(20 * i)),
   "#ffffff",
 ];
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 const props = withDefaults(
   defineProps<{
@@ -110,15 +109,17 @@ const emit = defineEmits<{
 }>();
 
 const popperRef = ref<RefElement>(null);
-const colorPickVisibility = ref(false);
 let popperInstance: Nullable<PopperInstance> = null;
 
 const widthOptions = computed(() => (props.isMosaic ? PRESET_MOSAIC_WIDTHS : PRESET_WIDTHS));
 
-const refColor = computed({
-  get: () => props.color ?? "#ff0000",
-  set: (val) => emit("update:color", val),
-});
+const normalizedColor = computed(() =>
+  props.color && HEX_COLOR_RE.test(props.color) ? props.color : "#ff0000",
+);
+
+function handleColorInput(event: Event) {
+  emit("update:color", (event.target as HTMLInputElement).value);
+}
 
 function destroyPopper() {
   popperInstance?.destroy();
@@ -147,32 +148,13 @@ function initializePopper() {
   });
 }
 
-function togglePicker(value = !colorPickVisibility.value) {
-  colorPickVisibility.value = value;
-}
-
-const debouncedHide = debounce(() => {
-  togglePicker(false);
-}, 100);
-
-function hide() {
-  debouncedHide();
-}
-
 watch([() => props.visibility, () => props.reference], initializePopper);
-watch(
-  () => props.color,
-  (val) => {
-    if (val === undefined) colorPickVisibility.value = false;
-  },
-);
 
 onMounted(() => {
   initializePopper();
 });
 
 onUnmounted(() => {
-  debouncedHide.cancel();
   destroyPopper();
 });
 
