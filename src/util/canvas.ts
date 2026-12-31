@@ -1,10 +1,38 @@
-import { bound, canvasRef, imageSource, mosaicOriginalPxData } from 'src/store'
-import { ActionHistoryItem, Point } from 'src/type'
-import { DEFAULT_COLOR, DEFAULT_WIDTH } from './const'
+import type { ActionHistoryItem, CaptureLayer, Point } from 'src/type'
+import {
+  DEFAULT_COLOR,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_MOSAIC_BLOCK_SIZE,
+  DEFAULT_MOSAIC_WIDTH,
+  DEFAULT_WIDTH,
+} from './const'
+import { computeImageContainRect } from './geometry'
 
-/** PI/6 */
+/** PI / 6 */
 const ARROW_ANGLE = Math.PI / 6
 
+/** 配置 HiDPI Canvas 物理像素与逻辑坐标系变换 */
+export function setupHiDPICanvas(
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+  dpr = window.devicePixelRatio || 1,
+  contextOptions?: CanvasRenderingContext2DSettings,
+): Nullable<CanvasRenderingContext2D> {
+  const safeW = Math.max(0, Math.round(width))
+  const safeH = Math.max(0, Math.round(height))
+  canvas.width = Math.round(safeW * dpr)
+  canvas.height = Math.round(safeH * dpr)
+  canvas.style.width = `${safeW}px`
+  canvas.style.height = `${safeH}px`
+  const ctx = canvas.getContext('2d', contextOptions)
+  if (ctx) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
+  return ctx
+}
+
+/** 绘制箭头（基于 atan2 + hypot，避免垂直或零长度时的 NaN） */
 export function drawArrow(
   ctx: CanvasRenderingContext2D,
   startPoint: Point,
@@ -14,34 +42,30 @@ export function drawArrow(
 ) {
   const [x1, y1] = startPoint
   const [x2, y2] = endPoint
-  const alpha = Math.atan((y1 - y2) / (x1 - x2))
-  const minArrowHeight = Math.abs(
-    (x2 - x1) / (Math.cos(alpha) * Math.cos(ARROW_ANGLE)),
-  )
-  const arrowHeight = Math.min(minArrowHeight, 6 + width * 2)
-  const d = x2 < x1 ? -1 : 1
-  const [x3, y3] = [
-    x2 - Math.cos(alpha - ARROW_ANGLE) * arrowHeight * d,
-    y2 - Math.sin(alpha - ARROW_ANGLE) * arrowHeight * d,
-  ]
-  const [x4, y4] = [
-    x2 - Math.cos(alpha + ARROW_ANGLE) * arrowHeight * d,
-    y2 - Math.sin(alpha + ARROW_ANGLE) * arrowHeight * d,
-  ]
-  const [xa, ya] = [(x4 - x3) / 3, (y4 - y3) / 3]
-  const [x5, y5] = [x3 + xa, y3 + ya]
-  const [x6, y6] = [x4 - xa, y4 - ya]
-  const paths: Array<Point> = [
-    [x1, y1],
-    [x5, y5],
-    [x3, y3],
-    [x2, y2],
-    [x4, y4],
-    [x6, y6],
-  ]
+  const length = Math.hypot(x2 - x1, y2 - y1)
+  if (length < 1) return
+
+  const angle = Math.atan2(y2 - y1, x2 - x1)
+  const arrowHeight = Math.min(length, 6 + width * 2.5)
+  const x3 = x2 - Math.cos(angle - ARROW_ANGLE) * arrowHeight
+  const y3 = y2 - Math.sin(angle - ARROW_ANGLE) * arrowHeight
+  const x4 = x2 - Math.cos(angle + ARROW_ANGLE) * arrowHeight
+  const y4 = y2 - Math.sin(angle + ARROW_ANGLE) * arrowHeight
+
+  const xa = (x4 - x3) / 3
+  const ya = (y4 - y3) / 3
+  const x5 = x3 + xa
+  const y5 = y3 + ya
+  const x6 = x4 - xa
+  const y6 = y4 - ya
+
   ctx.beginPath()
   ctx.moveTo(x1, y1)
-  paths.slice(1).forEach(point => ctx.lineTo(...point))
+  ctx.lineTo(x5, y5)
+  ctx.lineTo(x3, y3)
+  ctx.lineTo(x2, y2)
+  ctx.lineTo(x4, y4)
+  ctx.lineTo(x6, y6)
   ctx.closePath()
   ctx.fillStyle = fillStyle
   ctx.fill()
@@ -58,8 +82,8 @@ export function drawLine(
   ctx.strokeStyle = strokeStyle
   ctx.lineCap = 'round'
   ctx.beginPath()
-  ctx.moveTo(...startPoint)
-  ctx.lineTo(...endPoint)
+  ctx.moveTo(startPoint[0], startPoint[1])
+  ctx.lineTo(endPoint[0], endPoint[1])
   ctx.stroke()
 }
 
@@ -70,17 +94,17 @@ export function drawRect(
   lineWidth: number,
   strokeStyle: CanvasFillStrokeStyles['strokeStyle'],
 ) {
-  const [[x1, y1], [x2, y2]] = [startPoint, endPoint]
-  const paths: Array<Point> = [startPoint, [x1, y2], endPoint, [x2, y1]]
+  const [x1, y1] = startPoint
+  const [x2, y2] = endPoint
   ctx.beginPath()
-  ctx.moveTo(...startPoint)
-  paths.slice(1).forEach(point => ctx.lineTo(...point))
-  ctx.closePath()
+  ctx.rect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1))
   ctx.lineWidth = lineWidth
   ctx.strokeStyle = strokeStyle
+  ctx.lineJoin = 'miter'
   ctx.stroke()
 }
 
+/** 绘制椭圆（使用原生 ctx.ellipse，零半径安全返回） */
 export function drawEllipse(
   ctx: CanvasRenderingContext2D,
   startPoint: Point,
@@ -88,17 +112,18 @@ export function drawEllipse(
   lineWidth: number,
   strokeStyle: CanvasFillStrokeStyles['strokeStyle'],
 ) {
-  const [[x1, y1], [x2, y2]] = [startPoint, endPoint]
-  const [r1, r2] = [x1 - x2, y1 - y2].map(n => Math.abs(n / 2))
-  const [x0, y0] = [(x1 + x2) >> 1, (y1 + y2) >> 1]
-  const r = Math.max(r1, r2)
-  const [rx, ry] = [r1 / r, r2 / r]
-  ctx.save()
-  ctx.scale(rx, ry)
+  const [x1, y1] = startPoint
+  const [x2, y2] = endPoint
+  const rx = Math.abs(x2 - x1) / 2
+  const ry = Math.abs(y2 - y1) / 2
+  if (rx <= 0 || ry <= 0) return
+
+  const cx = (x1 + x2) / 2
+  const cy = (y1 + y2) / 2
+
   ctx.beginPath()
-  ctx.arc(x0 / rx, y0 / ry, r, 0, 2 * Math.PI)
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
   ctx.closePath()
-  ctx.restore()
   ctx.lineWidth = lineWidth
   ctx.strokeStyle = strokeStyle
   ctx.stroke()
@@ -106,7 +131,7 @@ export function drawEllipse(
 
 export function drawCurve(
   ctx: CanvasRenderingContext2D,
-  path: Array<Point>,
+  path: ReadonlyArray<Point>,
   lineWidth: number,
   strokeStyle: CanvasFillStrokeStyles['strokeStyle'],
 ) {
@@ -114,207 +139,269 @@ export function drawCurve(
   ctx.lineWidth = lineWidth
   ctx.strokeStyle = strokeStyle
   ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
   ctx.beginPath()
-  let startPoint = path[0]
-  ctx.moveTo(...startPoint)
+  ctx.moveTo(path[0][0], path[0][1])
+
   for (let i = 1; i < path.length - 1; i++) {
-    /** controlPoint, nextPoint */
-    const [[cx, cy], [nx, ny]] = path.slice(i, i + 2)
-    /** endPoint */
-    const [ex, ey] = [cx + (nx - cx) / 2, cy + (ny - cy) / 2]
+    const [cx, cy] = path[i]
+    const [nx, ny] = path[i + 1]
+    const ex = cx + (nx - cx) / 2
+    const ey = cy + (ny - cy) / 2
     ctx.quadraticCurveTo(cx, cy, ex, ey)
-    startPoint = [ex, ey]
   }
-  ctx.lineTo(...path.slice(-1)[0])
+
+  const last = path[path.length - 1]
+  ctx.lineTo(last[0], last[1])
   ctx.stroke()
-  ctx.closePath()
 }
 
-export function createMosaicData(ctx: CanvasRenderingContext2D, size = 10) {
-  const { width, height } = ctx.canvas
-  const [wl, hl] = [Math.ceil(width / size), Math.ceil(height / size)]
-  const data = ctx.getImageData(0, 0, width, height).data
-  const md = new Uint8ClampedArray(wl * hl << 2)
-  for (let i = 0; i < wl * hl; i++) {
-    const sy = i / wl | 0
-    const sx = i - sy * wl
-    let sumR = 0,
-      sumG = 0,
-      sumB = 0,
-      total = 0
-    for (let y = sy * size; y < Math.min((sy + 1) * size, height); y++) {
-      const stratY = y * width
-      for (let x = sx * size; x < Math.min((sx + 1) * size, width); x++) {
-        let sIndex = (stratY + x) << 2
-        sumR += data[sIndex++]
-        sumG += data[sIndex++]
-        sumB += data[sIndex]
-        total++
-      }
-    }
-    let startIndex = i << 2
-    md[startIndex++] = sumR / total
-    md[startIndex++] = sumG / total
-    md[startIndex++] = sumB / total
-    md[startIndex] = 255
+/** 绘制多行文字标注 */
+export function drawText(
+  ctx: CanvasRenderingContext2D,
+  position: Point,
+  text: string,
+  fontSize: number,
+  fillStyle: CanvasFillStrokeStyles['fillStyle'],
+) {
+  if (!text) return
+  const lines = text.split('\n')
+  const lineHeight = fontSize * 1.4
+  ctx.save()
+  ctx.fillStyle = fillStyle
+  ctx.textBaseline = 'top'
+  ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif`
+  lines.forEach((line, index) => {
+    ctx.fillText(line, position[0], position[1] + index * lineHeight)
+  })
+  ctx.restore()
+}
+
+/** GPU 加速生成缩略马赛克纹理画布 */
+export function createMosaicPatternCanvas(
+  sourceCanvas: HTMLCanvasElement,
+  viewW: number,
+  viewH: number,
+  blockSize = DEFAULT_MOSAIC_BLOCK_SIZE,
+): HTMLCanvasElement {
+  const safeBlock = Math.max(2, blockSize)
+  const mw = Math.max(1, Math.ceil(viewW / safeBlock))
+  const mh = Math.max(1, Math.ceil(viewH / safeBlock))
+  const pattern = document.createElement('canvas')
+  pattern.width = mw
+  pattern.height = mh
+  const pCtx = pattern.getContext('2d')
+  if (pCtx) {
+    pCtx.imageSmoothingEnabled = false
+    pCtx.drawImage(sourceCanvas, 0, 0, sourceCanvas.width, sourceCanvas.height, 0, 0, mw, mh)
   }
-  return md
+  return pattern
 }
 
-/** 生成绘制马赛克区域的信息 */
-const createDrawMosaicLayerData = (width: number, height: number, path: Array<Point>, r: number) =>
-  path.reduce((data, [x0, y0]) => {
-    const [startX, endX] = [Math.max(0, x0 - r), Math.min(x0 + r, width)]
-    const [startY, endY] = [Math.max(0, y0 - r), Math.min(y0 + r, height)]
-    for (let y = startY; y < endY; y++) {
-      for (let x = startX; x < endX; x++) {
-        if ((x - x0) ** 2 + (y - y0) ** 2 < r ** 2) {
-          data[y * width + x] = true
-        }
-      }
-    }
-    return data
-  }, <Array<boolean>>Array(width * height).fill(false))
+let reusableMaskCanvas: Nullable<HTMLCanvasElement> = null
 
+function getMaskCanvas(width: number, height: number): HTMLCanvasElement {
+  const safeW = Math.max(1, Math.round(width))
+  const safeH = Math.max(1, Math.round(height))
+  if (!reusableMaskCanvas) {
+    reusableMaskCanvas = document.createElement('canvas')
+  }
+  if (reusableMaskCanvas.width !== safeW || reusableMaskCanvas.height !== safeH) {
+    reusableMaskCanvas.width = safeW
+    reusableMaskCanvas.height = safeH
+  }
+  return reusableMaskCanvas
+}
+
+/** GPU 加速局部马赛克涂抹（零全屏像素循环） */
 export function drawMosaic(
   ctx: CanvasRenderingContext2D,
-  path: Array<Point>,
-  size = 10,
-  brushWidth = 30,
-  data?: Uint8ClampedArray,
+  path: ReadonlyArray<Point>,
+  mosaicPatternCanvas: HTMLCanvasElement,
+  viewW: number,
+  viewH: number,
+  brushWidth = DEFAULT_MOSAIC_WIDTH,
 ) {
-  const { height, width } = ctx.canvas
-  const drawData = createDrawMosaicLayerData(width, height, path, brushWidth >> 1)
-  const [wl, hl] = [Math.ceil(width / size), Math.ceil(height / size)]
-  const originalData = ctx.getImageData(0, 0, width, height).data
-  const newData = new Uint8ClampedArray(width * height << 2)
-  // 连续绘制的的时候使用下笔前的 mosaic data，回退操作绘制时使用当前步骤执行前的画布生成的data
-  data ??= createMosaicData(ctx, size)
-  for (let y = 0; y < hl; y++) {
-    const [startY, endY] = [y * size, Math.min((y + 1) * size, height)]
-    for (let x = 0; x < wl; x++) {
-      const [startX, endX] = [x * size, Math.min((x + 1) * size, width)]
-      let index = (y * wl + x) << 2
-      const R = data[index++],
-        G = data[index++],
-        B = data[index]
-      for (let y0 = startY; y0 < endY; y0++) {
-        for (let x0 = startX; x0 < endX; x0++) {
-          const dIndex = y0 * width + x0
-          let nIndex = dIndex << 2
-          if (drawData[dIndex]) {
-            newData[nIndex++] = R
-            newData[nIndex++] = G
-            newData[nIndex++] = B
-            newData[nIndex] = 255
-          } else {
-            newData[nIndex] = originalData[nIndex]
-            newData[++nIndex] = originalData[nIndex]
-            newData[++nIndex] = originalData[nIndex]
-            newData[++nIndex] = originalData[nIndex]
-          }
+  if (path.length === 0 || viewW <= 0 || viewH <= 0) return
+
+  const mask = getMaskCanvas(viewW, viewH)
+  const mCtx = mask.getContext('2d')
+  if (!mCtx) return
+
+  mCtx.save()
+  mCtx.clearRect(0, 0, mask.width, mask.height)
+  mCtx.strokeStyle = '#000'
+  mCtx.fillStyle = '#000'
+  mCtx.lineWidth = brushWidth
+  mCtx.lineCap = 'round'
+  mCtx.lineJoin = 'round'
+
+  if (path.length === 1) {
+    mCtx.beginPath()
+    mCtx.arc(path[0][0], path[0][1], brushWidth / 2, 0, Math.PI * 2)
+    mCtx.fill()
+  } else {
+    mCtx.beginPath()
+    mCtx.moveTo(path[0][0], path[0][1])
+    for (let i = 1; i < path.length; i++) {
+      mCtx.lineTo(path[i][0], path[i][1])
+    }
+    mCtx.stroke()
+  }
+
+  mCtx.globalCompositeOperation = 'source-in'
+  mCtx.imageSmoothingEnabled = false
+  mCtx.drawImage(mosaicPatternCanvas, 0, 0, viewW, viewH)
+  mCtx.restore()
+
+  ctx.save()
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(mask, 0, 0, viewW, viewH)
+  ctx.restore()
+}
+
+/** 清空并按等比居中方式绘制底图 */
+export function renderBaseImage(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  viewW: number,
+  viewH: number,
+) {
+  ctx.clearRect(0, 0, viewW, viewH)
+  if (!image.naturalWidth || !image.naturalHeight) return
+  const { offsetX, offsetY, drawWidth, drawHeight } = computeImageContainRect(
+    image.naturalWidth,
+    image.naturalHeight,
+    viewW,
+    viewH,
+  )
+  ctx.drawImage(image, offsetX, offsetY, drawWidth, drawHeight)
+}
+
+/** 渲染单个历史标注项 */
+export function renderActionItem(
+  ctx: CanvasRenderingContext2D,
+  item: ActionHistoryItem,
+  viewW: number,
+  viewH: number,
+  getMosaicPattern?: (item: ActionHistoryItem) => Nullable<HTMLCanvasElement>,
+) {
+  const {
+    width = DEFAULT_WIDTH,
+    color = DEFAULT_COLOR,
+    fontSize = DEFAULT_FONT_SIZE,
+  } = item.attr ?? {}
+
+  ctx.save()
+  switch (item.id) {
+    case 'LINE': {
+      if (item.path && item.path.length >= 2) {
+        drawLine(ctx, item.path[0], item.path[1], width, color)
+      }
+      break
+    }
+    case 'RECT': {
+      if (item.path && item.path.length >= 2) {
+        drawRect(ctx, item.path[0], item.path[1], width, color)
+      }
+      break
+    }
+    case 'ARROW': {
+      if (item.path && item.path.length >= 2) {
+        drawArrow(ctx, item.path[0], item.path[1], width, color)
+      }
+      break
+    }
+    case 'ELLIPSE': {
+      if (item.path && item.path.length >= 2) {
+        drawEllipse(ctx, item.path[0], item.path[1], width, color)
+      }
+      break
+    }
+    case 'BRUSH': {
+      if (item.path && item.path.length >= 2) {
+        drawCurve(ctx, item.path, width, color)
+      }
+      break
+    }
+    case 'MOSAIC': {
+      if (item.path && item.path.length >= 1) {
+        const pattern = item.mosaicCanvas ?? getMosaicPattern?.(item) ?? null
+        if (pattern) {
+          drawMosaic(
+            ctx,
+            item.path,
+            pattern,
+            viewW,
+            viewH,
+            item.attr?.width ?? DEFAULT_MOSAIC_WIDTH,
+          )
         }
       }
+      break
+    }
+    case 'TEXT': {
+      if (item.position && item.text) {
+        drawText(ctx, item.position, item.text, fontSize, color)
+      }
+      break
     }
   }
-  ctx.putImageData(new ImageData(newData, width, height), 0, 0)
+  ctx.restore()
 }
 
-export const canvasToBlob = (canvas: HTMLCanvasElement) =>
-  new Promise((resolve: (file: Blob) => void, reject: (err: Error) => void) =>
-    canvas.toBlob(file =>
-      file ? resolve(file) : reject(new Error('Failed to convert file')),
-    ),
+export const canvasToBlob = (canvas: HTMLCanvasElement, type = 'image/png') =>
+  new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((file) => {
+      if (file) resolve(file)
+      else reject(new Error('Failed to convert canvas to blob'))
+    }, type),
   )
 
-export function copyCanvas(
-  image: CanvasImageSource,
-  sx: number,
-  sy: number,
-  width: number,
-  height: number,
-) {
-  const canvas = document.createElement('canvas')
-  Object.assign(canvas, { height, width })
-  const ctx = canvas.getContext('2d')
-  ctx!.drawImage(image, sx, sy, width, height, 0, 0, width, height)
-  return canvas
+/** 按物理像素合并多层 Canvas 并裁剪选区 */
+export function cropMergedCanvases(
+  canvases: ReadonlyArray<HTMLCanvasElement>,
+  rect: CaptureLayer,
+  dpr = window.devicePixelRatio || 1,
+): HTMLCanvasElement {
+  const sw = Math.round(rect.w * dpr)
+  const sh = Math.round(rect.h * dpr)
+  if (sw <= 0 || sh <= 0) {
+    throw new Error('选区尺寸无效，请先框选有效区域')
+  }
+  const sx = Math.round(rect.x * dpr)
+  const sy = Math.round(rect.y * dpr)
+
+  const output = document.createElement('canvas')
+  output.width = sw
+  output.height = sh
+  const ctx = output.getContext('2d')
+  if (!ctx) {
+    throw new Error('无法创建导出画布上下文')
+  }
+  for (const layer of canvases) {
+    ctx.drawImage(layer, sx, sy, sw, sh, 0, 0, sw, sh)
+  }
+  return output
 }
 
-export function downloadCanvas(
-  image: CanvasImageSource,
-  sx: number,
-  sy: number,
-  width: number,
-  height: number,
+export async function downloadCanvas(
+  canvas: HTMLCanvasElement,
+  filename = `screenshot-${Date.now()}.png`,
 ) {
-  const canvas = copyCanvas(image, sx, sy, width, height)
-  const url = canvas.toDataURL('image/png')
-  canvasToBlob(canvas).then(console.log)
+  const blob = await canvasToBlob(canvas, 'image/png')
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
-  link.download = `导出图片${Date.now()}.png`
+  link.download = filename
   link.href = url
   link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export const writeCanvasToClipboard = (canvas: HTMLCanvasElement) =>
-  navigator.permissions
-    .query({ name: <PermissionName>'clipboard-write' })
-    .then(async ({ state }) => {
-      if (state !== 'granted')
-        throw new Error('clipboard-permissoin not granted')
-      return canvasToBlob(canvas).then(blob => {
-        const { type } = blob
-        // const name = `导出图片${Date.now()}.${type.split('/').slice(-1)[0]}`
-        // const file = new File([blob], name, { type })
-        // const data = new DataTransfer();
-        // data.items.add(file)
-        // return navigator.clipboard.write(data).then(() => 'success', () => 'failure')
-        // https://stackoverflow.com/questions/58312058/navigator-clipboard-write-clipboard-iterator-getter-is-not-callable
-        // https://stackoverflow.com/questions/57278923/chrome-76-copy-content-to-clipboard-using-navigator
-        return navigator.clipboard.write([new ClipboardItem({ [type]: blob })])
-      })
-    })
-
-export function updateCanvas(
-  actionHistory: Array<ActionHistoryItem>,
-  ctx: CanvasRenderingContext2D = canvasRef.value!.getContext('2d')!,
-  image: CanvasImageSource = imageSource,
-) {
-  ctx.clearRect(0, 0, bound.x.max, bound.y.max)
-  ctx.drawImage(image, 0, 0)
-  actionHistory.forEach(item => {
-    const { width = DEFAULT_WIDTH, color = DEFAULT_COLOR } = item.attr ?? {}
-    switch (item.id) {
-      case 'LINE': {
-        const [startPoint, endPoint] = item.path!
-        drawLine(ctx, startPoint, endPoint, width, color)
-        break
-      }
-      case 'RECT': {
-        const [startPoint, endPoint] = item.path!
-        drawRect(ctx, startPoint, endPoint, width, color)
-        break
-      }
-      case 'ARROW': {
-        const [startPoint, endPoint] = item.path!
-        drawArrow(ctx, startPoint, endPoint, width, color)
-        break
-      }
-      case 'ELLIPSE': {
-        const [startPoint, endPoint] = item.path!
-        drawEllipse(ctx, startPoint, endPoint, width, color)
-        break
-      }
-      // TODO: 当path.length较长，绘制会出现卡顿，使用snapshoot
-      case 'BRUSH':
-        drawCurve(ctx, item.path!, width, color)
-        break
-      case 'MOSAIC':
-        drawMosaic(ctx, item.path!, 10, 30, mosaicOriginalPxData.value!)
-        break
-      default:
-        break
-    }
-  })
+export async function writeCanvasToClipboard(canvas: HTMLCanvasElement) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    throw new Error('当前环境不支持写入图片到剪贴板')
+  }
+  const blob = await canvasToBlob(canvas, 'image/png')
+  await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
 }

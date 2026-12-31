@@ -1,6 +1,6 @@
-import { reactive, ref, shallowReactive } from 'vue'
-import type { ActionHistoryItem, Bound, ActionType, CaptureLayer, Point, ToolAction } from './type'
-import { DEFAULT_COLOR, DEFAULT_WIDTH } from './util/const'
+import { reactive, ref } from 'vue'
+import type { ActionType, Bound, CaptureLayer, ToolAction } from './type'
+import { DEFAULT_COLOR, DEFAULT_FONT_SIZE, DEFAULT_MOSAIC_WIDTH, DEFAULT_WIDTH } from './util/const'
 
 export const imageSource = new Image()
 
@@ -13,42 +13,61 @@ export const bound: Bound = reactive({
 
 export const captureLayer: CaptureLayer = reactive({ x: -999, y: -999, h: 0, w: 0 })
 
-export const action = ref(<Nullable<ActionType>>null)
+export const action = ref<Nullable<ActionType>>(null)
 
-export const canvasRef = ref(null as Nullable<HTMLCanvasElement>)
-
-export const actionHistory = shallowReactive(<Array<ActionHistoryItem>>[])
-
-export const drawBound = ref(<Nullable<Bound>>null)
-
-export function updateDrawBound (ah = actionHistory) {
-  if (ah.length === 0) {
-    drawBound.value = null
-    return
-  }
-  drawBound.value ??= {
-    x: { min: 0, max: 0 },
-    y: { min: 0, max: 0 },
-  }
-  const path = ah.reduce((p, { path }) => (path && p.push(...path), p), <Array<Point>>[])
-  const [xps, yps] = path.reduce((o, [x, y]) => (o[0].push(x), o[1].push(y), o), [<Array<number>>[], <Array<number>>[]])
-  drawBound.value.x.min = Math.min(...xps)
-  drawBound.value.x.max = Math.max(...xps)
-  drawBound.value.y.min = Math.min(...yps)
-  drawBound.value.y.max = Math.max(...yps)
-}
-
-/** 绘制马赛克的图片原始像素数据 */
-export const mosaicOriginalPxData = ref(<Nullable<Uint8ClampedArray>>null)
+export const drawBound = ref<Nullable<Bound>>(null)
 
 export const TOOL_ACTIONS: Array<ToolAction> = [
-  { icon: 'A', label: '添加文字(TODO)', id: 'TEXT', cursor: 'text' },
-  { icon: '⬜', label: '矩形工具', id: 'RECT', attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }) },
-  { icon: '⚪', label: '椭圆工具', id: 'ELLIPSE', attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }) },
-  { icon: '╱', label: '直线工具', id: 'LINE', attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }) },
-  { icon: '↗', label: '箭头工具', id: 'ARROW', attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }) },
-  { icon: '🖊', label: '笔刷工具', id: 'BRUSH', attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }) },
-  { icon: '🐴', label: '马赛克工具', id: 'MOSAIC' }, // 🐎🐴
+  {
+    icon: 'text',
+    label: '文字工具',
+    id: 'TEXT',
+    cursor: 'text',
+    attr: reactive({ color: DEFAULT_COLOR, fontSize: DEFAULT_FONT_SIZE }),
+  },
+  {
+    icon: 'rect',
+    label: '矩形工具',
+    id: 'RECT',
+    attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
+  },
+  {
+    icon: 'ellipse',
+    label: '椭圆工具',
+    id: 'ELLIPSE',
+    attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
+  },
+  {
+    icon: 'line',
+    label: '直线工具',
+    id: 'LINE',
+    attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
+  },
+  {
+    icon: 'arrow',
+    label: '箭头工具',
+    id: 'ARROW',
+    attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
+  },
+  {
+    icon: 'brush',
+    label: '笔刷工具',
+    id: 'BRUSH',
+    attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
+  },
+  {
+    icon: 'mosaic',
+    label: '马赛克工具',
+    id: 'MOSAIC',
+    attr: reactive({ width: DEFAULT_MOSAIC_WIDTH }),
+  },
 ]
 
-export const getToolById = (id: string) => TOOL_ACTIONS.find(t => t.id === id)
+export const getToolById = (id: string) => TOOL_ACTIONS.find((t) => t.id === id)
+
+export function resetCaptureState() {
+  inited.value = false
+  action.value = null
+  drawBound.value = null
+  Object.assign(captureLayer, { x: -999, y: -999, w: 0, h: 0 })
+}

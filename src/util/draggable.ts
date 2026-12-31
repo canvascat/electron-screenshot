@@ -1,46 +1,82 @@
-import { on, off } from 'src/util/dom'
 import { rafThrottle } from 'src/util/util'
 
-let isDragging = false
+type PointerEventListener = (event: PointerEvent) => void
 
-type MouseEventLister = (event: MouseEvent) => void
-export declare interface IOptions {
-  drag?: MouseEventLister
-  start?: MouseEventLister
-  end?: MouseEventLister
-  all?: MouseEventLister
+export interface DraggableOptions {
+  drag?: PointerEventListener
+  start?: PointerEventListener
+  end?: PointerEventListener
+  all?: PointerEventListener
 }
 
+export default function draggable(
+  element: HTMLElement,
+  listenerOrOptions: DraggableOptions | PointerEventListener,
+): () => void {
+  const options =
+    typeof listenerOrOptions === 'function' ? { all: listenerOrOptions } : listenerOrOptions
 
-export default function (element: HTMLElement, lister: MouseEventLister): void
-export default function (element: HTMLElement, options: IOptions): void
-export default function (element: HTMLElement, all: IOptions | MouseEventLister) {
-  const options = typeof all === 'function' ? { all } : all
-  const moveFn = rafThrottle(function (event: MouseEvent) {
-    (options.drag ?? options.all)?.(event)
+  let activePointerId: Nullable<number> = null
+
+  const moveFn = rafThrottle((event: PointerEvent) => {
+    if (activePointerId !== event.pointerId) return
+    ;(options.drag ?? options.all)?.(event)
   })
 
-  const upFn = function (event: MouseEvent) {
-    off(document, 'mousemove', moveFn)
-    off(document, 'mouseup', upFn)
+  const finish = (event?: PointerEvent) => {
+    if (activePointerId === null) return
+    const pointerId = activePointerId
+    activePointerId = null
+    moveFn.cancel()
+    window.removeEventListener('pointermove', onPointerMove)
+    window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
     document.onselectstart = null
     document.ondragstart = null
 
-    isDragging = false
+    try {
+      if (element.hasPointerCapture?.(pointerId)) {
+        element.releasePointerCapture(pointerId)
+      }
+    } catch {
+      // 忽略已释放的指针捕获异常
+    }
 
-    ;(options.end ?? options.all)?.(event)
+    if (event) {
+      ;(options.end ?? options.all)?.(event)
+    }
   }
 
-  on(element, 'mousedown', function (event) {
-    if (isDragging) return
+  const onPointerMove = (event: PointerEvent) => {
+    if (activePointerId !== event.pointerId) return
+    moveFn(event)
+  }
 
+  const onPointerUp = (event: PointerEvent) => {
+    if (activePointerId !== event.pointerId) return
+    finish(event)
+  }
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || activePointerId !== null) return
+    activePointerId = event.pointerId
+    try {
+      element.setPointerCapture?.(event.pointerId)
+    } catch {
+      // 忽略不支持 pointer capture 的环境
+    }
     document.onselectstart = () => false
     document.ondragstart = () => false
-    on(document, 'mousemove', moveFn)
-    on(document, 'mouseup', upFn)
-
-    isDragging = true
-
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
     ;(options.start ?? options.all)?.(event)
-  })
+  }
+
+  element.addEventListener('pointerdown', onPointerDown)
+
+  return () => {
+    finish()
+    element.removeEventListener('pointerdown', onPointerDown)
+  }
 }

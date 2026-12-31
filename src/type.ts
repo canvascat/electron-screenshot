@@ -9,12 +9,16 @@ export type CaptureLayer = {
   h: number
 }
 
-// /** 用于创建字符串列表映射至 `K: V` 的函数 */
-// const createStrEnum = <T extends string>(a: Array<T>): { [K in T]: K } => a.reduce((o, key) => (o[key] = key, o), Object.create(null));
-
 export type CaptureActionType = 'CREATE' | 'MOVE' | 'RESIZE'
 export type ToolActionType = 'TEXT' | 'RECT' | 'ELLIPSE' | 'LINE' | 'ARROW' | 'BRUSH' | 'MOSAIC'
-export type CmdActionType = 'RETURN' | 'SAVE' | 'CANCEL' | 'CONFIRM' | 'USE_UPLOAD_FILE' | 'USE_SCREEN_CAPTURE'
+export type CmdActionType =
+  | 'RETURN'
+  | 'REDO'
+  | 'SAVE'
+  | 'CANCEL'
+  | 'CONFIRM'
+  | 'USE_UPLOAD_FILE'
+  | 'USE_SCREEN_CAPTURE'
 export type ActionType = CaptureActionType | ToolActionType | CmdActionType
 
 export type ResizePointPosition = 'top' | 'right' | 'bottom' | 'left'
@@ -38,6 +42,13 @@ export type Action = {
   label: string
 }
 
+export type ToolAttr = {
+  color?: string
+  width?: number
+  fontSize?: number
+  mosaicSize?: number
+}
+
 export type ToolAction = {
   id: ToolActionType
   cursor?: string
@@ -48,18 +59,37 @@ export type CmdAction = {
   id: CmdActionType
 } & Action
 
-export type CaptureAction = {
-  id: CaptureActionType
-} & Action
-
 export type ActionHistoryItem = {
   id: ToolActionType
   path?: Array<Point>
-  snapshoot?: string
+  position?: Point
+  text?: string
   attr?: ToolAttr
+  /** 运行期缓存的马赛克纹理（与生成时视口尺寸绑定） */
+  mosaicCanvas?: HTMLCanvasElement
+  mosaicViewport?: { w: number; h: number }
 }
 
-export type ToolAttr = {
-  color?: string
-  width?: number
+export type ImageTransform = {
+  offsetX: number
+  offsetY: number
+  drawWidth: number
+  drawHeight: number
+  scale: number
+}
+
+export type ToastType = 'info' | 'success' | 'error'
+
+export type ToastItem = {
+  id: number
+  message: string
+  type: ToastType
+}
+
+export type PixelInfo = {
+  r: number
+  g: number
+  b: number
+  rgbText: string
+  hexText: string
 }
