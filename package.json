@@ -1,51 +1,41 @@
 {
   "name": "electron-screenshot",
-  "version": "0.0.0",
-  "author": "canvascat<canvascat@qq.com>",
+  "version": "0.1.0",
   "homepage": "https://canvascat.github.io/electron-screenshot",
+  "author": "canvascat<canvascat@qq.com>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/canvascat/electron-screenshot.git"
   },
+  "type": "module",
   "scripts": {
-    "dev": "vite",
-    "check": "vuedx-typecheck .",
-    "build": "vite build",
-    "serve": "vite preview",
-    "publish": "vite build && node ./scripts/publish.js",
-    "lint": "eslint --ext .ts,.vue,.js src src",
-    "lint:fix": "npm run lint -- --fix",
-    "test": "jest"
+    "dev": "vp dev",
+    "typecheck": "vue-tsc --noEmit",
+    "check": "vp check && vue-tsc --noEmit",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "build": "vue-tsc --noEmit && vp build",
+    "preview": "vp preview",
+    "serve": "vp preview",
+    "publish": "pnpm run build && node ./scripts/publish.js",
+    "test": "vp test",
+    "test:watch": "vp test watch"
   },
   "dependencies": {
-    "@popperjs/core": "^2.8.3",
-    "lodash": "^4.17.20",
-    "resize-observer-polyfill": "^1.5.1",
-    "vue": "^3.0.5"
+    "@popperjs/core": "^2.11.8",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@babel/preset-env": "^7.13.5",
-    "@babel/preset-typescript": "^7.13.0",
-    "@types/jest": "^26.0.20",
-    "@types/lodash": "^4.14.168",
-    "@types/node": "^14.14.28",
-    "@typescript-eslint/eslint-plugin": "^4.15.1",
-    "@typescript-eslint/parser": "^4.15.1",
-    "@vitejs/plugin-vue": "^1.1.4",
-    "@vue/babel-preset-app": "^4.5.11",
-    "@vue/compiler-sfc": "^3.0.5",
-    "@vue/test-utils": "^1.1.3",
-    "@vuedx/typecheck": "^0.6.0",
-    "@vuedx/typescript-plugin-vue": "^0.6.0",
-    "babel-jest": "^26.6.3",
-    "eslint": "^7.20.0",
-    "eslint-plugin-vue": "^7.6.0",
-    "gh-pages": "^3.1.0",
-    "jest": "^26.6.3",
-    "sass": "^1.32.7",
-    "ts-jest": "^26.5.2",
-    "typescript": "^4.1.3",
-    "vite": "^2.0.0",
-    "vue-jest": "^3.0.7"
-  }
+    "@types/node": "^22.14.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.4.6",
+    "gh-pages": "^6.3.0",
+    "jsdom": "^26.0.0",
+    "sass": "^1.86.0",
+    "typescript": "^5.8.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "^1.12.0",
+    "vue-tsc": "^3.4.5"
+  },
+  "packageManager": "pnpm@11.25.0"
 }

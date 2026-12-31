@@ -1,0 +1,7 @@
+overrides:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+peerDependencyRules:
+  allowAny:
+    - vite
+allowBuilds:
+  '@parcel/watcher': false
