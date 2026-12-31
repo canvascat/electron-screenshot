@@ -10,11 +10,11 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "typecheck": "vue-tsc --noEmit",
-    "check": "vp check && vue-tsc --noEmit",
+    "typecheck": "tsc --runExternalCode --noEmit",
+    "check": "vp check && tsc --runExternalCode --noEmit",
     "lint": "vp lint",
     "fmt": "vp fmt",
-    "build": "vue-tsc --noEmit && vp build",
+    "build": "tsc --runExternalCode --noEmit && vp build",
     "preview": "vp preview",
     "test": "vp test",
     "test:watch": "vp test watch",
@@ -27,11 +27,11 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.2",
-    "sass": "^1.109.0",
-    "typescript": "^6.0.3",
+    "@vue/content-mapper": "4.0.0-alpha.21",
+    "sass": "^2.3.0",
+    "typescript": "^7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
-    "vite-plus": "^1.12.0",
-    "vue-tsc": "^3.4.5"
+    "vite-plus": "^1.12.0"
   },
   "packageManager": "pnpm@11.25.0"
 }

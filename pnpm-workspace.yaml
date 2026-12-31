@@ -3,5 +3,8 @@ overrides:
 peerDependencyRules:
   allowAny:
     - vite
+    - sass
 allowBuilds:
   "@parcel/watcher": false
+minimumReleaseAgeExclude:
+  - "@vue/content-mapper@4.0.0-alpha.21"

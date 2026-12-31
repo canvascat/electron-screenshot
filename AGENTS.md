@@ -18,9 +18,9 @@
 pnpm install       # 安装依赖（pnpm-lock.yaml + pnpm-workspace.yaml）
 pnpm run dev       # 启动开发服务器 (vp dev)
 pnpm run fmt       # 自动格式化代码 (vp fmt)
-pnpm run check     # 运行格式、Lint 与类型检查 (vp check && vue-tsc --noEmit)
+pnpm run check     # 运行格式、Lint 与类型检查 (vp check && tsc --runExternalCode --noEmit)
 pnpm run test      # 运行单元测试 (vp test)
-pnpm run build     # 类型检查并构建生产包 (vue-tsc --noEmit && vp build)
+pnpm run build     # 类型检查并构建生产包 (tsc --runExternalCode --noEmit && vp build)
 ```
 
 完成代码修改后，提交前必须确认 `pnpm run check` 与 `pnpm run test` 通过（必要时先执行 `pnpm run fmt`）。

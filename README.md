@@ -27,10 +27,10 @@ _Online demo: [https://canvascat.github.io/electron-screenshot/](https://canvasc
 ```bash
 pnpm install       # 安装依赖
 pnpm run dev       # 启动开发服务器 (vp dev)
-pnpm run check     # 运行格式、Lint 与类型检查 (vp check && vue-tsc --noEmit)
+pnpm run check     # 运行格式、Lint 与类型检查 (vp check && tsc --runExternalCode --noEmit)
 pnpm run fmt       # 自动格式化代码 (vp fmt)
 pnpm run test      # 运行单元测试 (vp test)
-pnpm run build     # 类型检查并构建生产包 (vue-tsc --noEmit && vp build)
+pnpm run build     # 类型检查并构建生产包 (tsc --runExternalCode --noEmit && vp build)
 pnpm run preview   # 预览生产构建产物 (vp preview)
 ```
 
