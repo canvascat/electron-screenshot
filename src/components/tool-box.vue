@@ -1,236 +1,209 @@
 <template>
-  <div ref="toolBoxRef" class="tool-box" :style="style">
+  <div ref="toolBoxRef" class="tool-box" :style="toolBoxStyle">
     <button
       v-for="t in TOOL_ACTIONS"
       :key="t.id"
-      :class="['tool-item', action === t.id && 'active']"
+      type="button"
+      class="tool-item"
+      :class="{ active: action === t.id }"
       :title="t.label"
       @click="handleUpdateTool(t.id)"
     >
-      {{ t.icon }}
+      <IconSvg :name="t.icon" />
     </button>
+
     <div class="tool-divider"></div>
+
     <button
-      v-for="t in OPT_ACTIONS"
-      :key="t.id"
+      v-for="cmd in OPT_ACTIONS"
+      :key="cmd.id"
+      type="button"
       class="tool-item"
-      :title="t.label"
-      @click="handleExecCmd(t.id)"
+      :class="{
+        'is-confirm': cmd.id === 'CONFIRM',
+        'is-cancel': cmd.id === 'CANCEL',
+      }"
+      :title="cmd.label"
+      :disabled="isDisabled(cmd.id)"
+      @click="handleExecCmd(cmd.id)"
     >
-      {{ t.icon }}
+      <IconSvg :name="cmd.icon" />
     </button>
   </div>
+
   <StyleBox
-    v-if="currentTool?.attr"
+    v-if="showStyleBox && currentTool?.attr"
     v-model:color="currentTool.attr.color"
     v-model:width="currentTool.attr.width"
+    v-model:font-size="currentTool.attr.fontSize"
+    :is-mosaic="currentTool.id === 'MOSAIC'"
     :reference="toolBoxRef"
+    :visibility="showStyleBox"
   />
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { action, bound, captureLayer, inited, TOOL_ACTIONS } from 'src/store'
+import type { CmdAction, CmdActionType, ToolActionType } from 'src/type'
+import { addResizeListener, removeResizeListener } from 'src/util/dom'
+import { clamp, rafThrottle } from 'src/util/util'
+import IconSvg from './icon-svg.vue'
 import StyleBox from './style-box.vue'
-import {
-  action,
-  actionHistory,
-  bound,
-  canvasRef,
-  captureLayer,
-  imageSource,
-  inited,
-  TOOL_ACTIONS,
-  updateDrawBound,
-} from 'src/store'
-import type {
-  CmdAction,
-  CmdActionType,
-  ToolActionType,
-} from 'src/type'
-import {
-  copyCanvas,
-  downloadCanvas,
-  updateCanvas,
-  writeCanvasToClipboard,
-} from 'src/util/canvas'
-import { addResizeListener, loadLocalImage, loadScreenCaptureImage, removeResizeListener } from 'src/util/dom'
-import { createNotification, rafThrottle } from 'src/util/util'
-import {
-  computed,
-  defineComponent,
-  onMounted,
-  onUnmounted,
-  reactive,
-  ref,
-} from 'vue'
 
-const OFFSET = { X: 0, Y: 6 }
+const OFFSET = 6
 
 const OPT_ACTIONS: Array<CmdAction> = [
-  { icon: '↩', label: '撤销', id: 'RETURN' },
-  { icon: '⚡', label: '更换底图(使用本地文件)', id: 'USE_UPLOAD_FILE' },
-  { icon: '✂', label: '更换底图(使用屏幕快照)', id: 'USE_SCREEN_CAPTURE' },
-  { icon: '⬇', label: '保存(下载图片)', id: 'SAVE' },
-  { icon: '❌', label: '取消', id: 'CANCEL' },
-  { icon: '✔', label: '确定(复制到剪切板)', id: 'CONFIRM' },
+  { icon: 'undo', label: '撤销 (Cmd/Ctrl + Z)', id: 'RETURN' },
+  { icon: 'redo', label: '重做 (Cmd/Ctrl + Shift + Z)', id: 'REDO' },
+  { icon: 'upload', label: '更换底图（本地文件）', id: 'USE_UPLOAD_FILE' },
+  { icon: 'screen', label: '更换底图（屏幕快照）', id: 'USE_SCREEN_CAPTURE' },
+  { icon: 'save', label: '保存图片 (Cmd/Ctrl + S)', id: 'SAVE' },
+  { icon: 'cancel', label: '取消 (Esc)', id: 'CANCEL' },
+  { icon: 'confirm', label: '确定并复制 (Enter)', id: 'CONFIRM' },
 ]
 
-export default defineComponent({
-  name: 'ToolBox',
+const props = defineProps<{
+  canUndo: boolean
+  canRedo: boolean
+}>()
 
-  components: { StyleBox },
+const emit = defineEmits<{
+  dispatch: [cmd: CmdActionType]
+}>()
 
-  emits: ['dispatch'],
+const toolBoxRef = ref<Nullable<HTMLDivElement>>(null)
+const clientRect = reactive({ w: 0, h: 0 })
 
-  setup(props, context) {
-    const toolBoxRef = ref(<Nullable<HTMLDivElement>>null)
-    const clientRect = reactive({ w: 0, h: 0 })
-    const style = computed(() => {
-      const style = <{ [key: string]: string; }>{}
-      const visible = inited.value && action.value !== 'CREATE'
-      if (visible) {
-        const { x, y, w, h } = captureLayer
-        const top =
-          y + h + OFFSET.Y + clientRect.h + OFFSET.Y > bound.y.max
-            ? Math.max(y - clientRect.h - OFFSET.Y, bound.y.min)
-            : y + h + OFFSET.Y
-        const left = Math.max(
-          x + w - clientRect.w - OFFSET.X,
-          bound.x.min + OFFSET.X,
-        )
-        style.left = `${left}px`
-        style.top = `${top}px`
-      } else {
-        style.visibility = 'hidden'
-      }
-      return style
-    })
-    // const SHOW_STYLE_BOX_TOOL_IDS = ['LINE','RECT', 'ARROW', 'ELLIPSE', 'BRUSH']
-    const currentTool = computed(() => TOOL_ACTIONS.find(({ id }) => id === action.value))
-    const styleBoxVisibility = computed(() => currentTool.value?.attr)
-    const updateClientRect = rafThrottle(function() {
-      const { width: w, height: h } = toolBoxRef.value!.getBoundingClientRect()
-      Object.assign(clientRect, { w, h })
-    })
-    function handleExecCmd(cmd: CmdActionType) {
-      switch (cmd) {
-        case 'SAVE': {
-          const { x, y, w, h } = captureLayer
-          downloadCanvas(canvasRef.value!, x, y, w, h)
-          break
-        }
-        case 'CONFIRM': {
-          const { x, y, w, h } = captureLayer
-          writeCanvasToClipboard(copyCanvas(canvasRef.value!, x, y, w, h))
-            .then(() => {
-              createNotification({ body: '图片已复制' }, '提示')
-            }, err => {
-              createNotification({ body: err?.message ?? '图片复制失败' }, '提示')
-            })
-          break
-        }
-        case 'RETURN': {
-          if (actionHistory.length === 0) break
-          actionHistory.pop()
-          updateCanvas(actionHistory)
-          updateDrawBound()
-          break
-        }
-        case 'CANCEL': {
-          actionHistory.length = 1
-          handleExecCmd('RETURN')
-          Object.assign(captureLayer, { x: -999, y: -999, h: 0, w: 0 })
-          break
-        }
-        case 'USE_UPLOAD_FILE': {
-          const oldSrc = imageSource.src
-          loadLocalImage(imageSource).then(() => {
-            actionHistory.length = 0
-            updateCanvas(actionHistory)
-            URL.revokeObjectURL(oldSrc)
-          })
-          break
-        }
-        case 'USE_SCREEN_CAPTURE': {
-          const oldSrc = imageSource.src
-          loadScreenCaptureImage(imageSource).then(() => {
-            actionHistory.length = 0
-            updateCanvas(actionHistory)
-            URL.revokeObjectURL(oldSrc)
-          })
-          break
-        }
-        default:
-          console.log('TODO EXEC CMD => ', cmd)
-          return
-      }
-      context.emit('dispatch', cmd)
+const visible = computed(() => inited.value && action.value !== 'CREATE' && captureLayer.w > 0)
+
+const toolBoxStyle = computed(() => {
+  if (!visible.value) {
+    return { visibility: 'hidden' as const, left: '-9999px', top: '-9999px' }
+  }
+  const { x, y, w, h } = captureLayer
+  const maxLeft = Math.max(bound.x.min + OFFSET, bound.x.max - clientRect.w - OFFSET)
+  const left = clamp(x + w - clientRect.w, bound.x.min + OFFSET, maxLeft)
+
+  let top = y + h + OFFSET
+  if (top + clientRect.h + OFFSET > bound.y.max) {
+    const above = y - clientRect.h - OFFSET
+    if (above >= bound.y.min + OFFSET) {
+      top = above
+    } else {
+      // 选区接近全屏时停靠在选区内部右下角，确保工具栏始终可见
+      top = Math.max(bound.y.min + OFFSET, y + h - clientRect.h - OFFSET)
     }
-    function handleUpdateTool(tool: ToolActionType) {
-      action.value = action.value === tool ? null : tool
-    }
-    onMounted(() => {
-      addResizeListener(toolBoxRef.value as any, updateClientRect)
-    })
-    onUnmounted(() => {
-      removeResizeListener(toolBoxRef.value as any, updateClientRect)
-    })
+  }
 
-    return {
-      TOOL_ACTIONS,
-      OPT_ACTIONS,
+  return {
+    left: `${left}px`,
+    top: `${top}px`,
+  }
+})
 
-      style,
-      action,
-      styleBoxVisibility,
-      currentTool,
+const currentTool = computed(() => TOOL_ACTIONS.find(({ id }) => id === action.value))
+const showStyleBox = computed(() => visible.value && Boolean(currentTool.value?.attr))
 
-      handleExecCmd,
-      handleUpdateTool,
+function isDisabled(id: CmdActionType): boolean {
+  if (id === 'RETURN') return !props.canUndo
+  if (id === 'REDO') return !props.canRedo
+  return false
+}
 
-      toolBoxRef,
-    }
-  },
+const updateClientRect = rafThrottle(() => {
+  if (!toolBoxRef.value) return
+  const rect = toolBoxRef.value.getBoundingClientRect()
+  clientRect.w = rect.width
+  clientRect.h = rect.height
+})
+
+function handleUpdateTool(tool: ToolActionType) {
+  action.value = action.value === tool ? null : tool
+}
+
+function handleExecCmd(cmd: CmdActionType) {
+  emit('dispatch', cmd)
+}
+
+onMounted(() => {
+  addResizeListener(toolBoxRef.value, updateClientRect)
+  updateClientRect()
+})
+
+onUnmounted(() => {
+  updateClientRect.cancel()
+  removeResizeListener(toolBoxRef.value, updateClientRect)
 })
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 .tool-box {
   display: flex;
   align-items: center;
+  gap: 2px;
   background-color: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
   position: absolute;
   height: 36px;
   padding: 0 6px;
-  z-index: 1;
+  z-index: 5;
   user-select: none;
   cursor: default;
 }
+
 .tool-item {
-  height: 24px;
-  width: 24px;
-  margin: 4px;
-  color: black;
+  height: 26px;
+  width: 26px;
+  padding: 0;
+  color: #334155;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 300ms;
-  border-radius: 2px;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+  border-radius: 4px;
   border: 1px solid transparent;
   background-color: transparent;
   outline: 0;
-  &:hover {
-    background-color: #f7f7f7;
-    border-color: #aaa;
+
+  &:hover:not(:disabled) {
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
   }
+
   &.active {
-    background-color: #ededed;
-    border-color: #999;
+    color: #0284c7;
+    background-color: #e0f2fe;
+    border-color: #38bdf8;
+  }
+
+  &.is-confirm:hover:not(:disabled) {
+    color: #16a34a;
+    background-color: #dcfce7;
+    border-color: #86efac;
+  }
+
+  &.is-cancel:hover:not(:disabled) {
+    color: #dc2626;
+    background-color: #fee2e2;
+    border-color: #fca5a5;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
 }
+
 .tool-divider {
-  height: 24px;
+  height: 20px;
   width: 1px;
-  background-color: gray;
-  margin: 0 6px;
+  background-color: #cbd5e1;
+  margin: 0 4px;
 }
 </style>

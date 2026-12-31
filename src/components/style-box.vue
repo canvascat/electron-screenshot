@@ -1,28 +1,47 @@
 <template>
   <div ref="popperRef" class="style-box">
-    <template v-if="width">
+    <div v-if="width !== undefined" class="group">
       <button
-        v-for="w in WIDTHS"
+        v-for="w in widthOptions"
         :key="w"
-        :class="['width__button', w === width && 'active']"
-        :style="`--size-width-height: ${w}px;`"
+        type="button"
+        class="width__button"
+        :class="{ active: w === width }"
+        :style="{ '--size-dot': `${Math.min(w + 2, 16)}px` }"
+        :title="`粗细 ${w}px`"
         @click="$emit('update:width', w)"
       ></button>
-    </template>
-    <div v-if="color" class="color-box">
+    </div>
+
+    <div v-if="fontSize !== undefined" class="group font-size-group">
       <button
+        v-for="size in PRESET_FONT_SIZES"
+        :key="size"
+        type="button"
+        class="font-size__button"
+        :class="{ active: size === fontSize }"
+        :title="`字号 ${size}px`"
+        @click="$emit('update:fontSize', size)"
+      >
+        {{ size }}
+      </button>
+    </div>
+
+    <div v-if="color !== undefined" class="color-box">
+      <button
+        type="button"
         class="select-color"
         :style="{ backgroundColor: color }"
-        :title="color"
+        :title="`当前颜色 ${color}（点击展开拾色器）`"
         @click="togglePicker()"
       ></button>
       <button
         v-for="c in COLORS"
         :key="c"
-        :title="c"
+        type="button"
         class="color__button"
+        :title="c"
         :style="{ backgroundColor: c }"
-        :data-color="c"
         @click="$emit('update:color', c)"
       ></button>
       <color-pick
@@ -35,177 +54,213 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import { createPopper } from '@popperjs/core'
 import type { Instance as PopperInstance } from '@popperjs/core'
-import {
-  computed,
-  defineComponent,
-  onMounted,
-  onUnmounted,
-  ref,
-  toRefs,
-  watch,
-} from 'vue'
-import type { PropType } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { ClickOutside as vClickOutside } from 'src/directives'
 import { hsvFormatHex } from 'src/util/color'
-import { debounce, range } from 'lodash'
-import { ClickOutside } from 'src/directives'
+import { PRESET_FONT_SIZES, PRESET_MOSAIC_WIDTHS, PRESET_WIDTHS } from 'src/util/const'
+import { debounce } from 'src/util/util'
 import ColorPick from './color-pick.vue'
 
-const COLORS = ['#000000', ...range(18).map(i => hsvFormatHex(20 * i)), '#ffffff']
-const WIDTHS = [2, 4, 6]
+const COLORS = ['#000000', ...Array.from({ length: 18 }, (_, i) => hsvFormatHex(20 * i)), '#ffffff']
 
-export default defineComponent({
-  name: 'StyleBox',
-
-  directives: { ClickOutside },
-
-  components: { ColorPick },
-
-  props: {
-    reference: {
-      type: Object as PropType<Nullable<HTMLElement>>,
-      required: true,
-    },
-    visibility: {
-      type: Boolean,
-      default: true,
-    },
-    color: {
-      type: String,
-    },
-    width: {
-      type: Number,
-    },
+const props = withDefaults(
+  defineProps<{
+    reference: Nullable<HTMLElement>
+    visibility?: boolean
+    color?: string
+    width?: number
+    fontSize?: number
+    isMosaic?: boolean
+  }>(),
+  {
+    visibility: true,
+    isMosaic: false,
   },
+)
 
-  emits: ['update:color', 'update:width'],
+const emit = defineEmits<{
+  'update:color': [value: string]
+  'update:width': [value: number]
+  'update:fontSize': [value: number]
+}>()
 
-  setup(props, { emit }) {
-    const { visibility, reference } = toRefs(props)
-    const popperRef = ref(<RefElement>null)
-    // ref(<Nullable<ComponentPublicInstance>>null)
-    const refColor = computed({
-      get: () => props.color,
-      set: val => emit('update:color', val),
-    })
-    const colorPickVisibility = ref(false)
-    let popperInstance = <Nullable<PopperInstance>>null
+const popperRef = ref<RefElement>(null)
+const colorPickVisibility = ref(false)
+let popperInstance: Nullable<PopperInstance> = null
 
-    function initializePopper() {
-      if (!visibility.value) return
-      popperInstance = createPopper(reference.value!, popperRef.value!, {
-        placement: 'bottom-start',
-        modifiers: [{
-          name: 'offset',
-          options: {
-            offset: [0, 4],
-          },
-        }],
-      })
-      popperInstance.update()
-    }
-    function togglePicker(value = !colorPickVisibility.value) {
-      colorPickVisibility.value = value
-    }
+const widthOptions = computed(() => (props.isMosaic ? PRESET_MOSAIC_WIDTHS : PRESET_WIDTHS))
 
-    const debounceTogglePicker = debounce(togglePicker, 100)
-
-    function hide() {
-      debounceTogglePicker(false)
-    }
-
-    watch(visibility, initializePopper)
-    onMounted(() => {
-      initializePopper()
-    })
-    onUnmounted(() => {
-      popperInstance?.destroy()
-    })
-
-    return {
-      COLORS,
-      WIDTHS,
-      colorPickVisibility,
-
-      popperRef,
-      refColor,
-
-      togglePicker,
-      hide,
-    }
-  },
+const refColor = computed({
+  get: () => props.color ?? '#ff0000',
+  set: (val) => emit('update:color', val),
 })
+
+function destroyPopper() {
+  popperInstance?.destroy()
+  popperInstance = null
+}
+
+function initializePopper() {
+  destroyPopper()
+  if (!props.visibility || !props.reference || !popperRef.value) return
+  popperInstance = createPopper(props.reference, popperRef.value, {
+    placement: 'bottom-start',
+    modifiers: [
+      {
+        name: 'offset',
+        options: { offset: [0, 6] },
+      },
+      {
+        name: 'flip',
+        options: { fallbackPlacements: ['top-start', 'bottom-end', 'top-end'] },
+      },
+      {
+        name: 'preventOverflow',
+        options: { padding: 8 },
+      },
+    ],
+  })
+}
+
+function togglePicker(value = !colorPickVisibility.value) {
+  colorPickVisibility.value = value
+}
+
+const debouncedHide = debounce(() => {
+  togglePicker(false)
+}, 100)
+
+function hide() {
+  debouncedHide()
+}
+
+watch([() => props.visibility, () => props.reference], initializePopper)
+watch(
+  () => props.color,
+  (val) => {
+    if (val === undefined) colorPickVisibility.value = false
+  },
+)
+
+onMounted(() => {
+  initializePopper()
+})
+
+onUnmounted(() => {
+  debouncedHide.cancel()
+  destroyPopper()
+})
+
+defineExpose({ popperRef })
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 .style-box {
   display: flex;
   align-items: center;
+  gap: 8px;
   background-color: #fff;
-  position: absolute;
-  left: -999px;
-  top: -999px;
-  padding: 0 6px;
-  z-index: 1;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  padding: 4px 8px;
+  z-index: 5;
   user-select: none;
   cursor: default;
 }
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .width__button {
   width: 24px;
   height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 4px;
+  padding: 0;
   background-color: transparent;
   border: 1px solid transparent;
+  border-radius: 4px;
   outline: 0;
-  box-sizing: border-box;
+
   &::after {
     content: '';
     border-radius: 50%;
-    background-color: #666;
-    width: var(--size-width-height);
-    height: var(--size-width-height);
+    background-color: #475569;
+    width: var(--size-dot);
+    height: var(--size-dot);
   }
+
   &:hover {
-    background-color: #f7f7f7;
-    border-color: #aaa;
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
   }
+
   &.active {
-    background-color: #ededed;
-    border-color: #999;
+    background-color: #e0f2fe;
+    border-color: #38bdf8;
   }
 }
+
+.font-size__button {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+  color: #334155;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+
+  &:hover {
+    background-color: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+
+  &.active {
+    color: #0284c7;
+    background-color: #e0f2fe;
+    border-color: #38bdf8;
+  }
+}
+
 .color-box {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 16px);
+  grid-template-columns: repeat(12, 16px);
   width: 192px;
   height: 32px;
 }
+
 .select-color {
   grid-column: 1 / span 2;
   grid-row: 1 / span 2;
-  width: 28px;
-  height: 28px;
-  border: 1px solid #ccc;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
   margin: auto;
-  box-sizing: border-box;
-  border-radius: 0;
+  padding: 0;
 }
+
 .color__button {
   width: 12px;
   height: 12px;
-  border: 1px solid #ccc;
+  border: 1px solid rgba(0, 0, 0, 0.15);
   padding: 0;
   margin: auto;
-  box-sizing: border-box;
   outline: 0;
-  border-radius: 0;
+  border-radius: 2px;
+  transition: transform 0.12s ease;
+
   &:hover {
-    transform: scaleX(1.2) scaleY(1.2);
+    transform: scale(1.2);
   }
 }
 </style>

@@ -1,8 +1,8 @@
 <template>
-  <div ref="popperRef" class="color-picker flex-conter">
+  <div ref="popperRef" class="color-picker flex-center">
     <div ref="hueRef" class="hue-bar"></div>
-    <div class="color-svpanel__wrap flex-conter">
-      <div ref="svRef" class="color-svpanel flex-conter" :style="{ backgroundColor: background }">
+    <div class="color-svpanel__wrap flex-center">
+      <div ref="svRef" class="color-svpanel flex-center" :style="{ backgroundColor: background }">
         <div class="color-svpanel__white"></div>
         <div class="color-svpanel__black"></div>
         <div class="sv__cursor" :style="{ transform: svTransform }"></div>
@@ -12,139 +12,168 @@
   </div>
 </template>
 
-<script lang="ts">
-import { computed, defineComponent, onMounted, reactive, ref, toRefs, watch } from 'vue'
-import type {  PropType } from 'vue'
-import draggable from 'src/util/draggable'
-import { default as Color } from 'src/util/color'
+<script setup lang="ts">
 import { createPopper } from '@popperjs/core'
 import type { Instance as PopperInstance } from '@popperjs/core'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import Color from 'src/util/color'
+import draggable from 'src/util/draggable'
 
-export default defineComponent({
-  name: 'ColorPick',
-
-  props: {
-    modelValue: String,
-    reference: {
-      type: Object as PropType<Nullable<HTMLElement>>,
-      required: true,
-    },
-    visibility: {
-      type: Boolean,
-      default: true,
-    },
+const props = withDefaults(
+  defineProps<{
+    modelValue?: string
+    reference: Nullable<HTMLElement>
+    visibility?: boolean
+  }>(),
+  {
+    modelValue: '#ff0000',
+    visibility: true,
   },
+)
 
-  emits: ['update:modelValue'],
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+}>()
 
-  setup(props, { emit }) {
-    const { reference, visibility } = toRefs(props)
-    const popperRef = ref(<Nullable<HTMLElement>>null)
-    const hueRef = ref(<Nullable<HTMLElement>>null)
-    const svRef = ref(<Nullable<HTMLElement>>null)
-    const svTransform = ref('')
-    const hue  = ref(0)
-    let popperInstance = <Nullable<PopperInstance>>null
-    const color = reactive(new Color({
-      color: props.modelValue || '#ff0000',
-    }))
+const popperRef = ref<Nullable<HTMLElement>>(null)
+const hueRef = ref<Nullable<HTMLElement>>(null)
+const svRef = ref<Nullable<HTMLElement>>(null)
+const svTransform = ref('')
+const color = reactive(
+  new Color({
+    color: props.modelValue || '#ff0000',
+  }),
+)
+const hue = ref(color.hue)
 
-    const background = computed(() => 'hsl(' + color.hue + ', 100%, 50%)')
+let popperInstance: Nullable<PopperInstance> = null
+let disposeHueDrag: Nullable<() => void> = null
+let disposeSvDrag: Nullable<() => void> = null
 
-    function handleHueDrag (evt: MouseEvent) {
-      const el = hueRef.value
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      const [x0, y0] = [rect.left + rect.width / 2, rect.top + rect.height / 2]
-      const [dx, dy] = [evt.x - x0, evt.y - y0]
-      hue.value = Math.floor(Math.atan(dy / dx) * 180 / Math.PI)
-      if (dx < 0) hue.value += 180
-      if (hue.value < 0) hue.value += 360
-      color.update({ hue: hue.value })
-    }
-    function handleSvDrag(event: MouseEvent) {
-      const el = svRef.value
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      const top = Math.min(Math.max(0, event.clientY - rect.top), rect.height)
-      const left = Math.min(Math.max(0, event.clientX - rect.left), rect.width)
-      const { width, height } = rect
-      color.update({
-        saturation: left / width * 100,
-        value: 100 - top / height * 100,
-      })
-    }
-    watch(() => props.modelValue, val => {
-      val && color.fromString(val)
-    })
-    watch(() => color.color, val => {
-      emit('update:modelValue', val)
-    })
-    watch([() => color.value, () => color.saturation], () => {
-      updateSv()
-    })
-    watch(() => color.hue, () => {
-      hue.value = color.hue
-    })
+const background = computed(() => `hsl(${color.hue}, 100%, 50%)`)
 
-    function updateSv() {
-      const { saturation, value } = color
+function handleHueDrag(evt: PointerEvent) {
+  const el = hueRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const x0 = rect.left + rect.width / 2
+  const y0 = rect.top + rect.height / 2
+  const deg = Math.round((Math.atan2(evt.clientY - y0, evt.clientX - x0) * 180) / Math.PI)
+  hue.value = deg < 0 ? deg + 360 : deg
+  color.update({ hue: hue.value })
+}
 
-      const el = svRef.value
-      if (!el) return
-      const { clientWidth: width, clientHeight: height } = el
-      const [left, top] = [saturation * width / 100, (100 - value) * height / 100]
-      const [x, y] = [left - width / 2, top - height / 2]
+function handleSvDrag(event: PointerEvent) {
+  const el = svRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return
+  const top = Math.min(Math.max(0, event.clientY - rect.top), rect.height)
+  const left = Math.min(Math.max(0, event.clientX - rect.left), rect.width)
+  color.update({
+    saturation: (left / rect.width) * 100,
+    value: 100 - (top / rect.height) * 100,
+  })
+}
 
-      svTransform.value = `translateX(${x}px) translateY(${y}px)`
-    }
+function updateSv() {
+  const el = svRef.value
+  if (!el) return
+  const { clientWidth: width, clientHeight: height } = el
+  const left = (color.saturation * width) / 100
+  const top = ((100 - color.value) * height) / 100
+  svTransform.value = `translateX(${left - width / 2}px) translateY(${top - height / 2}px)`
+}
 
-    function initializePopper() {
-      if (!visibility.value) return
-      popperInstance = createPopper(reference.value!, popperRef.value!, {
-        placement: 'bottom-start',
-        modifiers: [{
-          name: 'offset',
-          options: {
-            offset: [0, 4],
-          },
-        }],
-      })
-      popperInstance.update()
-    }
-    watch(visibility, initializePopper)
+function destroyPopper() {
+  popperInstance?.destroy()
+  popperInstance = null
+}
 
-    onMounted(() => {
-      draggable(hueRef.value!, handleHueDrag)
-      draggable(svRef.value!, handleSvDrag)
-      updateSv()
-      initializePopper()
-    })
-    return {
-      popperRef,
-      hueRef,
-      svRef,
+function initializePopper() {
+  destroyPopper()
+  if (!props.visibility || !props.reference || !popperRef.value) return
+  popperInstance = createPopper(props.reference, popperRef.value, {
+    placement: 'bottom-start',
+    modifiers: [
+      {
+        name: 'offset',
+        options: { offset: [0, 6] },
+      },
+      {
+        name: 'flip',
+        options: { fallbackPlacements: ['top-start', 'bottom-end', 'top-end'] },
+      },
+      {
+        name: 'preventOverflow',
+        options: { padding: 8 },
+      },
+    ],
+  })
+}
 
-      hue,
-      background,
-      svTransform,
-      color,
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val && val.toLowerCase() !== color.color.toLowerCase()) {
+      color.fromString(val)
     }
   },
+)
+
+watch(
+  () => color.color,
+  (val) => {
+    emit('update:modelValue', val)
+  },
+)
+
+watch([() => color.value, () => color.saturation], updateSv)
+watch(
+  () => color.hue,
+  (val) => {
+    hue.value = val
+  },
+)
+watch([() => props.visibility, () => props.reference], initializePopper)
+
+onMounted(() => {
+  if (hueRef.value) {
+    disposeHueDrag = draggable(hueRef.value, handleHueDrag)
+  }
+  if (svRef.value) {
+    disposeSvDrag = draggable(svRef.value, handleSvDrag)
+  }
+  updateSv()
+  initializePopper()
 })
+
+onUnmounted(() => {
+  disposeHueDrag?.()
+  disposeSvDrag?.()
+  destroyPopper()
+})
+
+defineExpose({ popperRef })
 </script>
 
-<style lang="scss">
-.flex-conter {
+<style lang="scss" scoped>
+.flex-center {
   display: flex;
   align-items: center;
   justify-content: center;
 }
+
 .color-picker {
-  width: 240px;
-  height: 200px;
-  border: 1px solid #f7f7f7;
+  width: 224px;
+  height: 204px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
   background-color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  z-index: 6;
+  user-select: none;
+
   .hue-bar {
     border: 1px solid #acacac;
     width: 180px;
@@ -163,6 +192,7 @@ export default defineComponent({
     );
   }
 }
+
 .color-svpanel__wrap {
   width: 140px;
   height: 140px;
@@ -171,37 +201,42 @@ export default defineComponent({
   background-color: #fff;
   border: 1px solid #acacac;
 }
+
 .color-svpanel {
   background-color: red;
   outline: 1px solid #acacac;
 }
+
 .color-svpanel,
 .color-svpanel__white,
 .color-svpanel__black {
-  /* 140 / (2 ** 0.5) */
   width: 98px;
   height: 98px;
   position: absolute;
 }
+
 .color-svpanel__white {
   background: linear-gradient(90deg, #fff, hsla(0, 0%, 100%, 0));
 }
+
 .color-svpanel__black {
   background: linear-gradient(0deg, #000, transparent);
 }
+
 .hue__cursor,
 .sv__cursor {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   box-sizing: border-box;
-  box-shadow: 0 0 0 1.5px rgb(49, 46, 46), inset 0 0 1px 1px rgb(0 0 0 / 30%),
+  box-shadow:
+    0 0 0 1.5px rgb(49, 46, 46),
+    inset 0 0 1px 1px rgb(0 0 0 / 30%),
     0 0 1px 2px rgb(0 0 0 / 40%);
   position: absolute;
-  // filter: invert(1);
 }
+
 .hue__cursor {
-  // 81 - 8 / 2
   transform-origin: -77px center;
   transform: translateX(81px) rotate(0deg);
   pointer-events: none;
