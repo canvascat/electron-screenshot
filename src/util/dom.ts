@@ -2,66 +2,6 @@ import { getScreenCapture } from './util'
 
 export { addResizeListener, removeResizeListener } from './resize-event'
 
-export function on<K extends keyof DocumentEventMap>(
-  element: HTMLElement | Document | Window,
-  type: K,
-  listener: (this: Document, ev: DocumentEventMap[K]) => unknown,
-  options?: boolean | AddEventListenerOptions,
-): void
-export function on(
-  element: HTMLElement | Document | Window,
-  type: string,
-  listener: EventListenerOrEventListenerObject,
-  options?: boolean | AddEventListenerOptions,
-): void
-export function on(
-  element: HTMLElement | Document | Window,
-  type: string,
-  listener: EventListenerOrEventListenerObject,
-  options?: boolean | AddEventListenerOptions,
-): void {
-  if (!element || !type || !listener) return
-  element.addEventListener(type, listener, options ?? false)
-}
-
-export function off<K extends keyof DocumentEventMap>(
-  element: HTMLElement | Document | Window,
-  type: K,
-  listener: (this: Document, ev: DocumentEventMap[K]) => unknown,
-  options?: boolean | AddEventListenerOptions,
-): void
-export function off(
-  element: HTMLElement | Document | Window,
-  type: string,
-  listener: EventListenerOrEventListenerObject,
-  options?: boolean | AddEventListenerOptions,
-): void
-export function off(
-  element: HTMLElement | Document | Window,
-  type: string,
-  listener: EventListenerOrEventListenerObject,
-  options?: boolean | AddEventListenerOptions,
-): void {
-  if (!element || !type || !listener) return
-  element.removeEventListener(type, listener, options ?? false)
-}
-
-export function once<K extends keyof DocumentEventMap>(
-  el: HTMLElement | Document | Window,
-  type: K,
-  fn: (this: Document, ev: DocumentEventMap[K]) => unknown,
-): void
-export function once(el: HTMLElement | Document | Window, type: string, fn: EventListener): void
-export function once(el: HTMLElement | Document | Window, type: string, fn: EventListener): void {
-  const listener: EventListener = function (this: Document, evt: Event) {
-    off(el, type, listener)
-    fn.call(this, evt)
-  }
-  on(el, type, listener)
-}
-
-export const stop = (e: Event) => e.stopPropagation()
-
 /** 加载图片 */
 export const loadImage = (src: string, img = new Image()) =>
   new Promise<HTMLImageElement>((resolve, reject) => {

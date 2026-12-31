@@ -1,7 +1,5 @@
 import type { Point } from 'src/type'
 
-export const sleep = (t = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, t))
-
 export const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max)
 
@@ -56,32 +54,12 @@ export function debounce<T extends (...args: any[]) => unknown>(fn: T, wait = 10
   return debounced
 }
 
-export const isHTMLElement = (val: unknown): val is HTMLElement => val instanceof HTMLElement
-
 export function pointDistance([x0, y0]: Point, [x1, y1]: Point) {
   return Math.hypot(x1 - x0, y1 - y0)
 }
 
 export const isPointEqual = (a?: Point, b?: Point) =>
   Boolean(a && b && a[0] === b[0] && a[1] === b[1])
-
-export async function createNotification(
-  options: NotificationOptions = {},
-  title = document.title,
-): Promise<Notification> {
-  if (!('Notification' in window)) {
-    throw new Error('This browser does not support notification')
-  }
-  if (Notification.permission === 'default') {
-    await Notification.requestPermission()
-  }
-  if (Notification.permission !== 'granted') {
-    throw new Error('notification permission denied')
-  }
-  const icon =
-    options.icon || document.querySelector('link[rel*=icon]')?.getAttribute('href') || undefined
-  return new Notification(title, { ...options, icon })
-}
 
 export async function getScreenCapture(timeoutMs = 5000): Promise<Blob> {
   const stream = await navigator.mediaDevices.getDisplayMedia({ video: true })

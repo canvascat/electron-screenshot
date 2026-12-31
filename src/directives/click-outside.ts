@@ -1,11 +1,9 @@
-import { on } from 'src/util/dom'
 import type { ComponentPublicInstance, DirectiveBinding, ObjectDirective } from 'vue'
 
 type DocumentHandler = (mouseup: MouseEvent, mousedown: MouseEvent) => void
 
 type FlushListItem = {
   documentHandler: DocumentHandler
-  bindingFn: (...args: unknown[]) => unknown
   type: 'down' | 'up'
 }
 
@@ -13,14 +11,14 @@ const nodeList = new Map<HTMLElement, FlushListItem>()
 
 let startClick: Nullable<MouseEvent> = null
 
-on(document, 'mousedown', (e: MouseEvent) => {
+document.addEventListener('mousedown', (e: MouseEvent) => {
   startClick = e
   for (const { documentHandler, type } of nodeList.values()) {
     if (type === 'down') documentHandler(e, startClick)
   }
 })
 
-on(document, 'mouseup', (e: MouseEvent) => {
+document.addEventListener('mouseup', (e: MouseEvent) => {
   if (!startClick) return
   for (const { documentHandler, type } of nodeList.values()) {
     if (type !== 'down') documentHandler(e, startClick)
@@ -52,7 +50,6 @@ function createDocumentHandler(el: HTMLElement, binding: DirectiveBinding): Docu
 function createFlushListItem(el: HTMLElement, binding: DirectiveBinding): FlushListItem {
   return {
     documentHandler: createDocumentHandler(el, binding),
-    bindingFn: binding.value,
     type: binding.arg === 'down' ? 'down' : 'up',
   }
 }

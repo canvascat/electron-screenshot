@@ -1,4 +1,4 @@
-import type { CaptureActionType, CmdActionType, ToolActionType } from '../type'
+import type { CaptureActionType, ToolActionType } from '../type'
 
 export const CAPTURE_ACTION_IDS: ReadonlyArray<CaptureActionType> = Object.freeze([
   'CREATE',
@@ -15,29 +15,6 @@ export const TOOL_ACTION_IDS: ReadonlyArray<ToolActionType> = Object.freeze([
   'BRUSH',
   'MOSAIC',
 ])
-
-export const CMD_ACTION_IDS: ReadonlyArray<CmdActionType> = Object.freeze([
-  'RETURN',
-  'REDO',
-  'SAVE',
-  'CANCEL',
-  'CONFIRM',
-  'USE_UPLOAD_FILE',
-  'USE_SCREEN_CAPTURE',
-])
-
-export const EVENT_CODE = {
-  tab: 'Tab',
-  enter: 'Enter',
-  space: 'Space',
-  left: 'ArrowLeft',
-  up: 'ArrowUp',
-  right: 'ArrowRight',
-  down: 'ArrowDown',
-  esc: 'Escape',
-  delete: 'Delete',
-  backspace: 'Backspace',
-} as const
 
 export const DEFAULT_COLOR = '#ff0000'
 export const DEFAULT_WIDTH = 2

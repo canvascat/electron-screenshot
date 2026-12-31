@@ -31,13 +31,6 @@ export function createHistory() {
     return last
   }
 
-  function pop(): Nullable<ActionHistoryItem> {
-    if (undoStack.value.length === 0) return null
-    const last = undoStack.value[undoStack.value.length - 1]
-    undoStack.value = undoStack.value.slice(0, -1)
-    return last
-  }
-
   function clear() {
     undoStack.value = []
     redoStack.value = []
@@ -49,7 +42,6 @@ export function createHistory() {
     canUndo,
     canRedo,
     push,
-    pop,
     undo,
     redo,
     clear,

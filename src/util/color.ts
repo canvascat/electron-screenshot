@@ -20,20 +20,6 @@ const hsv2hsl = (hue: number, sat = 100, val = 100): [number, number, number] =>
   ]
 }
 
-export function hsvFormatHsl(hue: number, sat = 100, val = 100, alpha = 100) {
-  const hsl = hsv2hsl(hue, sat, val)
-  return `hsla(${hue}, ${hsl[1]}%, ${hsl[2]}%, ${alpha / 100})`
-}
-
-export function hsvFormatHsv(hue: number, sat = 100, val = 100, alpha = 100) {
-  return `hsva(${hue}, ${Math.round(sat)}%, ${Math.round(val)}%, ${alpha / 100})`
-}
-
-export function hsvFormatRgb(hue: number, sat = 100, val = 100, alpha = 100) {
-  const [r, g, b] = hsv2rgb(hue, sat, val)
-  return `rgba(${r}, ${g}, ${b}, ${alpha / 100})`
-}
-
 export function hsvFormatHex(hue: number, sat = 100, val = 100, alpha?: number) {
   const [h, e, x] = hsv2hex(hue, sat, val)
   const a =
@@ -195,10 +181,6 @@ export default class Color {
     this.update()
   }
 
-  toRgb(): ColorArray {
-    return hsv2rgb(this.hue, this.saturation, this.value)
-  }
-
   fromString(val: string) {
     if (!val) {
       this.update({ hue: 0, saturation: 100, value: 100, alpha: 100 })
@@ -261,15 +243,6 @@ export default class Color {
       this.alpha = Math.round(((a ?? 255) / 255) * 100)
       fromHSV(...rgb2hsv(r, g, b))
     }
-  }
-
-  compare(color: Color) {
-    return (
-      Math.abs(color.hue - this.hue) < 2 &&
-      Math.abs(color.saturation - this.saturation) < 1 &&
-      Math.abs(color.value - this.value) < 1 &&
-      Math.abs(color.alpha - this.alpha) < 1
-    )
   }
 
   update(data?: ColorUpdateData) {
