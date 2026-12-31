@@ -55,106 +55,110 @@
 </template>
 
 <script setup lang="ts">
-import { createPopper } from '@popperjs/core'
-import type { Instance as PopperInstance } from '@popperjs/core'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ClickOutside as vClickOutside } from 'src/directives'
-import { hsvFormatHex } from 'src/util/color'
-import { PRESET_FONT_SIZES, PRESET_MOSAIC_WIDTHS, PRESET_WIDTHS } from 'src/util/const'
-import { debounce } from 'src/util/util'
-import ColorPick from './color-pick.vue'
+import { createPopper } from "@popperjs/core";
+import type { Instance as PopperInstance } from "@popperjs/core";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { ClickOutside as vClickOutside } from "src/directives";
+import { hsvFormatHex } from "src/util/color";
+import { PRESET_FONT_SIZES, PRESET_MOSAIC_WIDTHS, PRESET_WIDTHS } from "src/util/const";
+import { debounce } from "src/util/util";
+import ColorPick from "./color-pick.vue";
 
-const COLORS = ['#000000', ...Array.from({ length: 18 }, (_, i) => hsvFormatHex(20 * i)), '#ffffff']
+const COLORS = [
+  "#000000",
+  ...Array.from({ length: 18 }, (_, i) => hsvFormatHex(20 * i)),
+  "#ffffff",
+];
 
 const props = withDefaults(
   defineProps<{
-    reference: Nullable<HTMLElement>
-    visibility?: boolean
-    color?: string
-    width?: number
-    fontSize?: number
-    isMosaic?: boolean
+    reference: Nullable<HTMLElement>;
+    visibility?: boolean;
+    color?: string;
+    width?: number;
+    fontSize?: number;
+    isMosaic?: boolean;
   }>(),
   {
     visibility: true,
     isMosaic: false,
   },
-)
+);
 
 const emit = defineEmits<{
-  'update:color': [value: string]
-  'update:width': [value: number]
-  'update:fontSize': [value: number]
-}>()
+  "update:color": [value: string];
+  "update:width": [value: number];
+  "update:fontSize": [value: number];
+}>();
 
-const popperRef = ref<RefElement>(null)
-const colorPickVisibility = ref(false)
-let popperInstance: Nullable<PopperInstance> = null
+const popperRef = ref<RefElement>(null);
+const colorPickVisibility = ref(false);
+let popperInstance: Nullable<PopperInstance> = null;
 
-const widthOptions = computed(() => (props.isMosaic ? PRESET_MOSAIC_WIDTHS : PRESET_WIDTHS))
+const widthOptions = computed(() => (props.isMosaic ? PRESET_MOSAIC_WIDTHS : PRESET_WIDTHS));
 
 const refColor = computed({
-  get: () => props.color ?? '#ff0000',
-  set: (val) => emit('update:color', val),
-})
+  get: () => props.color ?? "#ff0000",
+  set: (val) => emit("update:color", val),
+});
 
 function destroyPopper() {
-  popperInstance?.destroy()
-  popperInstance = null
+  popperInstance?.destroy();
+  popperInstance = null;
 }
 
 function initializePopper() {
-  destroyPopper()
-  if (!props.visibility || !props.reference || !popperRef.value) return
+  destroyPopper();
+  if (!props.visibility || !props.reference || !popperRef.value) return;
   popperInstance = createPopper(props.reference, popperRef.value, {
-    placement: 'bottom-start',
+    placement: "bottom-start",
     modifiers: [
       {
-        name: 'offset',
+        name: "offset",
         options: { offset: [0, 6] },
       },
       {
-        name: 'flip',
-        options: { fallbackPlacements: ['top-start', 'bottom-end', 'top-end'] },
+        name: "flip",
+        options: { fallbackPlacements: ["top-start", "bottom-end", "top-end"] },
       },
       {
-        name: 'preventOverflow',
+        name: "preventOverflow",
         options: { padding: 8 },
       },
     ],
-  })
+  });
 }
 
 function togglePicker(value = !colorPickVisibility.value) {
-  colorPickVisibility.value = value
+  colorPickVisibility.value = value;
 }
 
 const debouncedHide = debounce(() => {
-  togglePicker(false)
-}, 100)
+  togglePicker(false);
+}, 100);
 
 function hide() {
-  debouncedHide()
+  debouncedHide();
 }
 
-watch([() => props.visibility, () => props.reference], initializePopper)
+watch([() => props.visibility, () => props.reference], initializePopper);
 watch(
   () => props.color,
   (val) => {
-    if (val === undefined) colorPickVisibility.value = false
+    if (val === undefined) colorPickVisibility.value = false;
   },
-)
+);
 
 onMounted(() => {
-  initializePopper()
-})
+  initializePopper();
+});
 
 onUnmounted(() => {
-  debouncedHide.cancel()
-  destroyPopper()
-})
+  debouncedHide.cancel();
+  destroyPopper();
+});
 
-defineExpose({ popperRef })
+defineExpose({ popperRef });
 </script>
 
 <style lang="scss" scoped>
@@ -191,7 +195,7 @@ defineExpose({ popperRef })
   outline: 0;
 
   &::after {
-    content: '';
+    content: "";
     border-radius: 50%;
     background-color: #475569;
     width: var(--size-dot);

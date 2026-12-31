@@ -17,9 +17,9 @@
 </template>
 
 <script setup lang="ts">
-import { useToast } from 'src/composables/useToast'
+import { useToast } from "src/composables/useToast";
 
-const { toasts, dismissToast } = useToast()
+const { toasts, dismissToast } = useToast();
 </script>
 
 <style lang="scss" scoped>

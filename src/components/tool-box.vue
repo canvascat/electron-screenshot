@@ -43,98 +43,98 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
-import { action, bound, captureLayer, inited, TOOL_ACTIONS } from 'src/store'
-import type { CmdAction, CmdActionType, ToolActionType } from 'src/type'
-import { addResizeListener, removeResizeListener } from 'src/util/dom'
-import { clamp, rafThrottle } from 'src/util/util'
-import IconSvg from './icon-svg.vue'
-import StyleBox from './style-box.vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { action, bound, captureLayer, inited, TOOL_ACTIONS } from "src/store";
+import type { CmdAction, CmdActionType, ToolActionType } from "src/type";
+import { addResizeListener, removeResizeListener } from "src/util/dom";
+import { clamp, rafThrottle } from "src/util/util";
+import IconSvg from "./icon-svg.vue";
+import StyleBox from "./style-box.vue";
 
-const OFFSET = 6
+const OFFSET = 6;
 
 const OPT_ACTIONS: Array<CmdAction> = [
-  { icon: 'undo', label: '撤销 (Cmd/Ctrl + Z)', id: 'RETURN' },
-  { icon: 'redo', label: '重做 (Cmd/Ctrl + Shift + Z)', id: 'REDO' },
-  { icon: 'upload', label: '更换底图（本地文件）', id: 'USE_UPLOAD_FILE' },
-  { icon: 'screen', label: '更换底图（屏幕快照）', id: 'USE_SCREEN_CAPTURE' },
-  { icon: 'save', label: '保存图片 (Cmd/Ctrl + S)', id: 'SAVE' },
-  { icon: 'cancel', label: '取消 (Esc)', id: 'CANCEL' },
-  { icon: 'confirm', label: '确定并复制 (Enter)', id: 'CONFIRM' },
-]
+  { icon: "undo", label: "撤销 (Cmd/Ctrl + Z)", id: "RETURN" },
+  { icon: "redo", label: "重做 (Cmd/Ctrl + Shift + Z)", id: "REDO" },
+  { icon: "upload", label: "更换底图（本地文件）", id: "USE_UPLOAD_FILE" },
+  { icon: "screen", label: "更换底图（屏幕快照）", id: "USE_SCREEN_CAPTURE" },
+  { icon: "save", label: "保存图片 (Cmd/Ctrl + S)", id: "SAVE" },
+  { icon: "cancel", label: "取消 (Esc)", id: "CANCEL" },
+  { icon: "confirm", label: "确定并复制 (Enter)", id: "CONFIRM" },
+];
 
 const props = defineProps<{
-  canUndo: boolean
-  canRedo: boolean
-}>()
+  canUndo: boolean;
+  canRedo: boolean;
+}>();
 
 const emit = defineEmits<{
-  dispatch: [cmd: CmdActionType]
-}>()
+  dispatch: [cmd: CmdActionType];
+}>();
 
-const toolBoxRef = ref<Nullable<HTMLDivElement>>(null)
-const clientRect = reactive({ w: 0, h: 0 })
+const toolBoxRef = ref<Nullable<HTMLDivElement>>(null);
+const clientRect = reactive({ w: 0, h: 0 });
 
-const visible = computed(() => inited.value && action.value !== 'CREATE' && captureLayer.w > 0)
+const visible = computed(() => inited.value && action.value !== "CREATE" && captureLayer.w > 0);
 
 const toolBoxStyle = computed(() => {
   if (!visible.value) {
-    return { visibility: 'hidden' as const, left: '-9999px', top: '-9999px' }
+    return { visibility: "hidden" as const, left: "-9999px", top: "-9999px" };
   }
-  const { x, y, w, h } = captureLayer
-  const maxLeft = Math.max(bound.x.min + OFFSET, bound.x.max - clientRect.w - OFFSET)
-  const left = clamp(x + w - clientRect.w, bound.x.min + OFFSET, maxLeft)
+  const { x, y, w, h } = captureLayer;
+  const maxLeft = Math.max(bound.x.min + OFFSET, bound.x.max - clientRect.w - OFFSET);
+  const left = clamp(x + w - clientRect.w, bound.x.min + OFFSET, maxLeft);
 
-  let top = y + h + OFFSET
+  let top = y + h + OFFSET;
   if (top + clientRect.h + OFFSET > bound.y.max) {
-    const above = y - clientRect.h - OFFSET
+    const above = y - clientRect.h - OFFSET;
     if (above >= bound.y.min + OFFSET) {
-      top = above
+      top = above;
     } else {
       // 选区接近全屏时停靠在选区内部右下角，确保工具栏始终可见
-      top = Math.max(bound.y.min + OFFSET, y + h - clientRect.h - OFFSET)
+      top = Math.max(bound.y.min + OFFSET, y + h - clientRect.h - OFFSET);
     }
   }
 
   return {
     left: `${left}px`,
     top: `${top}px`,
-  }
-})
+  };
+});
 
-const currentTool = computed(() => TOOL_ACTIONS.find(({ id }) => id === action.value))
-const showStyleBox = computed(() => visible.value && Boolean(currentTool.value?.attr))
+const currentTool = computed(() => TOOL_ACTIONS.find(({ id }) => id === action.value));
+const showStyleBox = computed(() => visible.value && Boolean(currentTool.value?.attr));
 
 function isDisabled(id: CmdActionType): boolean {
-  if (id === 'RETURN') return !props.canUndo
-  if (id === 'REDO') return !props.canRedo
-  return false
+  if (id === "RETURN") return !props.canUndo;
+  if (id === "REDO") return !props.canRedo;
+  return false;
 }
 
 const updateClientRect = rafThrottle(() => {
-  if (!toolBoxRef.value) return
-  const rect = toolBoxRef.value.getBoundingClientRect()
-  clientRect.w = rect.width
-  clientRect.h = rect.height
-})
+  if (!toolBoxRef.value) return;
+  const rect = toolBoxRef.value.getBoundingClientRect();
+  clientRect.w = rect.width;
+  clientRect.h = rect.height;
+});
 
 function handleUpdateTool(tool: ToolActionType) {
-  action.value = action.value === tool ? null : tool
+  action.value = action.value === tool ? null : tool;
 }
 
 function handleExecCmd(cmd: CmdActionType) {
-  emit('dispatch', cmd)
+  emit("dispatch", cmd);
 }
 
 onMounted(() => {
-  addResizeListener(toolBoxRef.value, updateClientRect)
-  updateClientRect()
-})
+  addResizeListener(toolBoxRef.value, updateClientRect);
+  updateClientRect();
+});
 
 onUnmounted(() => {
-  updateClientRect.cancel()
-  removeResizeListener(toolBoxRef.value, updateClientRect)
-})
+  updateClientRect.cancel();
+  removeResizeListener(toolBoxRef.value, updateClientRect);
+});
 </script>
 
 <style lang="scss" scoped>
