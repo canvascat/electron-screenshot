@@ -1,25 +1,43 @@
 <template>
-  <div ref="popperRef" class="style-box">
-    <div v-if="width !== undefined" class="group">
+  <div
+    ref="popperRef"
+    class="z-5 flex cursor-default select-none items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 shadow-[0_4px_14px_rgba(0,0,0,0.14)]"
+  >
+    <div v-if="width !== undefined" class="flex items-center gap-1">
       <button
         v-for="w in widthOptions"
         :key="w"
         type="button"
-        class="width__button"
-        :class="{ active: w === width }"
-        :style="{ '--size-dot': `${Math.min(w + 2, 16)}px` }"
+        class="flex h-6 w-6 items-center justify-center rounded border p-0 outline-none"
+        :class="
+          w === width
+            ? 'border-sky-400 bg-sky-100'
+            : 'border-transparent bg-transparent hover:border-slate-300 hover:bg-slate-100'
+        "
         :title="`粗细 ${w}px`"
         @click="$emit('update:width', w)"
-      ></button>
+      >
+        <span
+          class="block rounded-full bg-slate-600"
+          :style="{
+            width: `${Math.min(w + 2, 16)}px`,
+            height: `${Math.min(w + 2, 16)}px`,
+          }"
+        ></span>
+      </button>
     </div>
 
-    <div v-if="fontSize !== undefined" class="group font-size-group">
+    <div v-if="fontSize !== undefined" class="flex items-center gap-1">
       <button
         v-for="size in PRESET_FONT_SIZES"
         :key="size"
         type="button"
-        class="font-size__button"
-        :class="{ active: size === fontSize }"
+        class="h-6 min-w-[26px] rounded border px-1 text-xs"
+        :class="
+          size === fontSize
+            ? 'border-sky-400 bg-sky-100 text-sky-600'
+            : 'border-transparent bg-transparent text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+        "
         :title="`字号 ${size}px`"
         @click="$emit('update:fontSize', size)"
       >
@@ -27,10 +45,10 @@
       </button>
     </div>
 
-    <div v-if="color !== undefined" class="color-box">
+    <div v-if="color !== undefined" class="grid h-8 w-48 grid-cols-[repeat(12,16px)]">
       <button
         type="button"
-        class="select-color"
+        class="col-span-2 row-span-2 m-auto h-[26px] w-[26px] rounded border border-slate-300 p-0"
         :style="{ backgroundColor: color }"
         :title="`当前颜色 ${color}（点击展开拾色器）`"
         @click="togglePicker()"
@@ -39,7 +57,7 @@
         v-for="c in COLORS"
         :key="c"
         type="button"
-        class="color__button"
+        class="m-auto h-3 w-3 rounded-[2px] border border-black/15 p-0 outline-none transition-transform duration-150 hover:scale-120"
         :title="c"
         :style="{ backgroundColor: c }"
         @click="$emit('update:color', c)"
@@ -160,111 +178,3 @@ onUnmounted(() => {
 
 defineExpose({ popperRef });
 </script>
-
-<style lang="scss" scoped>
-.style-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background-color: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-  padding: 4px 8px;
-  z-index: 5;
-  user-select: none;
-  cursor: default;
-}
-
-.group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.width__button {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  background-color: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  outline: 0;
-
-  &::after {
-    content: "";
-    border-radius: 50%;
-    background-color: #475569;
-    width: var(--size-dot);
-    height: var(--size-dot);
-  }
-
-  &:hover {
-    background-color: #f1f5f9;
-    border-color: #cbd5e1;
-  }
-
-  &.active {
-    background-color: #e0f2fe;
-    border-color: #38bdf8;
-  }
-}
-
-.font-size__button {
-  min-width: 26px;
-  height: 24px;
-  padding: 0 4px;
-  font-size: 12px;
-  color: #334155;
-  background-color: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-
-  &:hover {
-    background-color: #f1f5f9;
-    border-color: #cbd5e1;
-  }
-
-  &.active {
-    color: #0284c7;
-    background-color: #e0f2fe;
-    border-color: #38bdf8;
-  }
-}
-
-.color-box {
-  display: grid;
-  grid-template-columns: repeat(12, 16px);
-  width: 192px;
-  height: 32px;
-}
-
-.select-color {
-  grid-column: 1 / span 2;
-  grid-row: 1 / span 2;
-  width: 26px;
-  height: 26px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  margin: auto;
-  padding: 0;
-}
-
-.color__button {
-  width: 12px;
-  height: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  padding: 0;
-  margin: auto;
-  outline: 0;
-  border-radius: 2px;
-  transition: transform 0.12s ease;
-
-  &:hover {
-    transform: scale(1.2);
-  }
-}
-</style>

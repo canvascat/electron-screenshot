@@ -1,14 +1,32 @@
 <template>
-  <div ref="popperRef" class="color-picker flex-center">
-    <div ref="hueRef" class="hue-bar"></div>
-    <div class="color-svpanel__wrap flex-center">
-      <div ref="svRef" class="color-svpanel flex-center" :style="{ backgroundColor: background }">
-        <div class="color-svpanel__white"></div>
-        <div class="color-svpanel__black"></div>
-        <div class="sv__cursor" :style="{ transform: svTransform }"></div>
+  <div
+    ref="popperRef"
+    class="z-6 flex h-[204px] w-[224px] select-none items-center justify-center rounded-lg border border-slate-200 bg-white shadow-[0_8px_24px_rgba(0,0,0,0.16)]"
+  >
+    <div
+      ref="hueRef"
+      class="hue-bar absolute h-[180px] w-[180px] rounded-full border border-[#acacac]"
+    ></div>
+    <div
+      class="absolute flex h-[140px] w-[140px] items-center justify-center rounded-full border border-[#acacac] bg-white"
+    >
+      <div
+        ref="svRef"
+        class="absolute flex h-[98px] w-[98px] items-center justify-center outline-1 outline-[#acacac]"
+        :style="{ backgroundColor: background }"
+      >
+        <div class="color-svpanel__white absolute h-[98px] w-[98px]"></div>
+        <div class="color-svpanel__black absolute h-[98px] w-[98px]"></div>
+        <div
+          class="picker-cursor absolute h-2 w-2 rounded-full"
+          :style="{ transform: svTransform }"
+        ></div>
       </div>
     </div>
-    <div class="hue__cursor" :style="{ transform: `translateX(81px) rotate(${hue}deg)` }"></div>
+    <div
+      class="picker-cursor hue__cursor pointer-events-none absolute h-2 w-2 rounded-full"
+      :style="{ transform: `translateX(81px) rotate(${hue}deg)` }"
+    ></div>
   </div>
 </template>
 
@@ -157,62 +175,18 @@ onUnmounted(() => {
 defineExpose({ popperRef });
 </script>
 
-<style lang="scss" scoped>
-.flex-center {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.color-picker {
-  width: 224px;
-  height: 204px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background-color: #fff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
-  z-index: 6;
-  user-select: none;
-
-  .hue-bar {
-    border: 1px solid #acacac;
-    width: 180px;
-    height: 180px;
-    position: absolute;
-    border-radius: 50%;
-    background: conic-gradient(
-      from 0.25turn at 50% 50%,
-      red 0,
-      #ff0 17%,
-      #0f0 33%,
-      #0ff 50%,
-      #00f 67%,
-      #f0f 83%,
-      red
-    );
-  }
-}
-
-.color-svpanel__wrap {
-  width: 140px;
-  height: 140px;
-  position: absolute;
-  border-radius: 50%;
-  background-color: #fff;
-  border: 1px solid #acacac;
-}
-
-.color-svpanel {
-  background-color: red;
-  outline: 1px solid #acacac;
-}
-
-.color-svpanel,
-.color-svpanel__white,
-.color-svpanel__black {
-  width: 98px;
-  height: 98px;
-  position: absolute;
+<style scoped>
+.hue-bar {
+  background: conic-gradient(
+    from 0.25turn at 50% 50%,
+    red 0,
+    #ff0 17%,
+    #0f0 33%,
+    #0ff 50%,
+    #00f 67%,
+    #f0f 83%,
+    red
+  );
 }
 
 .color-svpanel__white {
@@ -223,22 +197,15 @@ defineExpose({ popperRef });
   background: linear-gradient(0deg, #000, transparent);
 }
 
-.hue__cursor,
-.sv__cursor {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  box-sizing: border-box;
+.picker-cursor {
   box-shadow:
     0 0 0 1.5px rgb(49, 46, 46),
     inset 0 0 1px 1px rgb(0 0 0 / 30%),
     0 0 1px 2px rgb(0 0 0 / 40%);
-  position: absolute;
 }
 
 .hue__cursor {
   transform-origin: -77px center;
   transform: translateX(81px) rotate(0deg);
-  pointer-events: none;
 }
 </style>

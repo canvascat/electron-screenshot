@@ -1,5 +1,6 @@
 import { createApp } from "vue";
-import "./styles/reset.scss";
+import "virtual:uno.css";
+import "./styles/global.css";
 import App from "./App.vue";
 import { imageSource } from "./store";
 import { loadImage } from "./util/dom";

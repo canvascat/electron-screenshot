@@ -24,44 +24,44 @@ export const drawBound = ref<Nullable<Bound>>(null);
 
 export const TOOL_ACTIONS: Array<ToolAction> = [
   {
-    icon: "text",
+    icon: "i-lucide-type",
     label: "文字工具",
     id: "TEXT",
     cursor: "text",
     attr: reactive({ color: DEFAULT_COLOR, fontSize: DEFAULT_FONT_SIZE }),
   },
   {
-    icon: "rect",
+    icon: "i-lucide-square",
     label: "矩形工具",
     id: "RECT",
     attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
   },
   {
-    icon: "ellipse",
+    icon: "i-lucide-circle",
     label: "椭圆工具",
     id: "ELLIPSE",
     attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
   },
   {
-    icon: "line",
+    icon: "i-lucide-slash",
     label: "直线工具",
     id: "LINE",
     attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
   },
   {
-    icon: "arrow",
+    icon: "i-lucide-arrow-up-right",
     label: "箭头工具",
     id: "ARROW",
     attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
   },
   {
-    icon: "brush",
+    icon: "i-lucide-pencil",
     label: "笔刷工具",
     id: "BRUSH",
     attr: reactive({ color: DEFAULT_COLOR, width: DEFAULT_WIDTH }),
   },
   {
-    icon: "mosaic",
+    icon: "i-lucide-grid-3x3",
     label: "马赛克工具",
     id: "MOSAIC",
     attr: reactive({ width: DEFAULT_MOSAIC_WIDTH }),

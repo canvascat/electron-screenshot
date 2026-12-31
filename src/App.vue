@@ -1,30 +1,30 @@
 <template>
   <div
     ref="wrapRef"
-    class="wrapper"
+    class="checkerboard-bg relative h-screen w-screen overflow-hidden"
     :class="cursorClass"
     @pointerdown="onPointerdownWrapper"
     @pointermove="onPointermoveWrapper"
     @pointerleave="onPointerleaveWrapper"
   >
-    <div class="canvas-stage">
-      <canvas ref="baseCanvasRef" class="stage-canvas stage-canvas--base"></canvas>
-      <canvas ref="committedCanvasRef" class="stage-canvas"></canvas>
-      <canvas ref="draftCanvasRef" class="stage-canvas"></canvas>
+    <div class="absolute inset-0">
+      <canvas ref="baseCanvasRef" class="pointer-events-none absolute top-0 left-0"></canvas>
+      <canvas ref="committedCanvasRef" class="pointer-events-none absolute top-0 left-0"></canvas>
+      <canvas ref="draftCanvasRef" class="pointer-events-none absolute top-0 left-0"></canvas>
     </div>
 
     <!-- 四向遮罩层：避免 box-shadow: 0 0 0 9999px 在超宽屏漏光 -->
     <template v-if="hasSelection">
-      <div class="mask-panel" :style="maskStyles.top"></div>
-      <div class="mask-panel" :style="maskStyles.bottom"></div>
-      <div class="mask-panel" :style="maskStyles.left"></div>
-      <div class="mask-panel" :style="maskStyles.right"></div>
+      <div class="pointer-events-none absolute z-1 bg-black/42" :style="maskStyles.top"></div>
+      <div class="pointer-events-none absolute z-1 bg-black/42" :style="maskStyles.bottom"></div>
+      <div class="pointer-events-none absolute z-1 bg-black/42" :style="maskStyles.left"></div>
+      <div class="pointer-events-none absolute z-1 bg-black/42" :style="maskStyles.right"></div>
     </template>
-    <div v-else class="mask-panel mask-panel--full"></div>
+    <div v-else class="pointer-events-none absolute inset-0 z-1 bg-black/42"></div>
 
     <div
       v-if="hasSelection"
-      class="capture-layer"
+      class="absolute z-2 touch-none outline-1 outline-sky-400"
       :style="captureLayerStyle"
       @pointerdown.stop="onPointerdownCaptureLayer"
       @dblclick.stop="handleConfirmCopy"
@@ -33,7 +33,7 @@
         v-for="p in RESIZE_POINTS"
         :key="p.position.join('-')"
         type="button"
-        class="resize-point"
+        class="absolute z-3 h-2 w-2 rounded-[1px] border border-white bg-sky-500 p-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600"
         :style="getResizePointStyle(p)"
         @pointerdown.prevent.stop="startResize($event, p)"
       ></button>
@@ -54,7 +54,7 @@
       <p v-else>拖拽框选区域</p>
       <p>{{ pixelInfo.hexText.toUpperCase() }}</p>
       <p>RGB({{ pixelInfo.rgbText }})</p>
-      <p class="info-tip">按 C 复制色值</p>
+      <p class="mt-0.5 text-[10px] text-slate-400">按 C 复制色值</p>
     </InfoBox>
   </div>
 
@@ -132,6 +132,13 @@ const RESIZE_POINTS: Array<ResizePoint> = [
   { position: ["bottom", "left"], cursor: "nesw-resize" },
 ];
 
+const RESIZE_CURSOR_MAP: Record<ResizePoint["cursor"], string> = {
+  "ns-resize": "cursor-ns-resize",
+  "ew-resize": "cursor-ew-resize",
+  "nwse-resize": "cursor-nwse-resize",
+  "nesw-resize": "cursor-nesw-resize",
+};
+
 const wrapRef = ref<Nullable<HTMLDivElement>>(null);
 const mousePoint = ref<Nullable<Point>>(null);
 const pixelInfo = ref<PixelInfo>({
@@ -153,7 +160,7 @@ let activePointerId: Nullable<number> = null;
 let cursorDownPoint: Nullable<Point> = null;
 let originCaptureLayer = { ...captureLayer };
 let resizeMode: Array<ResizePointPosition> = [];
-let activeResizeCursor = "";
+let activeResizeCursor: Nullable<ResizePoint["cursor"]> = null;
 let draftItem: Nullable<ActionHistoryItem> = null;
 
 const hasSelection = computed(
@@ -169,7 +176,9 @@ const infoBoxVisible = computed(
 const cursorClass = computed(() => {
   if (action.value === "CREATE") return "cursor-crosshair";
   if (action.value === "MOVE") return "cursor-move";
-  if (action.value === "RESIZE" && activeResizeCursor) return `cursor-${activeResizeCursor}`;
+  if (action.value === "RESIZE" && activeResizeCursor) {
+    return RESIZE_CURSOR_MAP[activeResizeCursor];
+  }
   if (action.value === "TEXT") return "cursor-text";
   return "cursor-crosshair";
 });
@@ -265,7 +274,7 @@ function attachGlobalPointer(e: PointerEvent) {
 function detachGlobalPointer() {
   activePointerId = null;
   cursorDownPoint = null;
-  activeResizeCursor = "";
+  activeResizeCursor = null;
   document.onselectstart = null;
   window.removeEventListener("pointermove", onPointermoveWindow);
   window.removeEventListener("pointerup", onPointerupWindow);
@@ -601,13 +610,9 @@ onUnmounted(() => {
 });
 </script>
 
-<style lang="scss" scoped>
-.wrapper {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  overflow: hidden;
-  background: #eee;
+<style scoped>
+.checkerboard-bg {
+  background-color: #eee;
   background-image:
     linear-gradient(45deg, #bbb 25%, transparent 0),
     linear-gradient(45deg, transparent 75%, #bbb 0),
@@ -618,79 +623,5 @@ onUnmounted(() => {
     15px 15px,
     30px 30px;
   background-size: 30px 30px;
-
-  &.cursor-crosshair {
-    cursor: crosshair;
-  }
-  &.cursor-move {
-    cursor: move;
-  }
-  &.cursor-text {
-    cursor: text;
-  }
-  &.cursor-ns-resize {
-    cursor: ns-resize;
-  }
-  &.cursor-ew-resize {
-    cursor: ew-resize;
-  }
-  &.cursor-nwse-resize {
-    cursor: nwse-resize;
-  }
-  &.cursor-nesw-resize {
-    cursor: nesw-resize;
-  }
-}
-
-.canvas-stage {
-  position: absolute;
-  inset: 0;
-}
-
-.stage-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-}
-
-.mask-panel {
-  position: absolute;
-  background-color: rgba(0, 0, 0, 0.42);
-  pointer-events: none;
-  z-index: 1;
-
-  &--full {
-    inset: 0;
-  }
-}
-
-.capture-layer {
-  position: absolute;
-  z-index: 2;
-  outline: 1px solid #38bdf8;
-  touch-action: none;
-}
-
-.resize-point {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  border: 1px solid #fff;
-  border-radius: 1px;
-  background-color: #0ea5e9;
-  z-index: 3;
-
-  &:focus-visible {
-    outline: 2px solid #0284c7;
-    outline-offset: 1px;
-  }
-}
-
-.info-tip {
-  color: #94a3b8;
-  font-size: 10px;
-  margin-top: 2px;
 }
 </style>

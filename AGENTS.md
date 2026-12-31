@@ -4,11 +4,11 @@
 
 ## 项目概况
 
-- **技术栈**：Vue 3（`<script setup lang="ts">`）+ TypeScript + Vite+（`vite-plus`）+ `pnpm`
+- **技术栈**：Vue 3（`<script setup lang="ts">`）+ TypeScript + Vite+（`vite-plus`）+ UnoCSS + `pnpm`
 - **核心架构**：
   - `src/util/`：纯工具函数与绘图原语（颜色、几何计算、Canvas 2D 渲染、DOM/指针交互），禁止反向依赖 `src/store.ts`。
   - `src/composables/`：业务状态与逻辑复用（`useCanvasLayers` 三层 Canvas 与 HiDPI 管理、`useHistory` 撤销/重做、`useShortcuts` 快捷键、`useToast` 提示）。
-  - `src/components/`：UI 组件，统一使用 `<script setup lang="ts">` 与 `<style lang="scss" scoped>`。
+  - `src/components/`：UI 组件，统一使用 `<script setup lang="ts">`、UnoCSS 原子类与 `presetIcons`（`@iconify-json/lucide`）。
   - `src/__test__/`：单元测试，统一从 `vite-plus/test` 导入测试 API。
   - `src/store.ts`：共享的轻量响应式状态（选区、工具属性、底图对象、当前动作）。
 
@@ -30,7 +30,7 @@ pnpm run build     # 类型检查并构建生产包 (tsc --runExternalCode --noE
 - 统一使用 `pnpm` 管理依赖；`overrides`、`peerDependencyRules`、`allowBuilds` 等 pnpm 11 配置写在 `pnpm-workspace.yaml`，不要写在 `package.json` 的 `pnpm` 字段中。
 - 格式化、Lint 与测试配置统一收敛在 `vite.config.ts`，不要重新引入独立 ESLint / Prettier / Jest / Babel 配置文件。
 - `src/util/` 保持无全局状态、可直接单测的纯函数设计。
-- Vue 单文件组件统一使用 `<script setup lang="ts">` 和 `<style lang="scss" scoped>`。
+- Vue 单文件组件统一使用 `<script setup lang="ts">`，样式优先使用 UnoCSS 原子类与 `presetIcons` 图标（禁止重新引入 Sass；仅对复杂渐变/过渡动画保留原生 `<style scoped>`）。
 - 默认底图放在 `src/assets/`，优先使用压缩后的 `.webp` 格式。
 
 ## Git 提交规范

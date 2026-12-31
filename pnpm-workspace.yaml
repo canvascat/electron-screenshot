@@ -3,7 +3,6 @@ overrides:
 peerDependencyRules:
   allowAny:
     - vite
-    - sass
 allowBuilds:
   "@parcel/watcher": false
 minimumReleaseAgeExclude:

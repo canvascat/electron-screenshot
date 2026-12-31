@@ -2,7 +2,7 @@
   <textarea
     ref="textareaRef"
     v-model="draft"
-    class="text-editor"
+    class="absolute z-4 m-0 min-h-[28px] min-w-[120px] resize overflow-auto rounded-[2px] border border-dashed border-sky-500 bg-white/78 px-1 py-0.5 leading-[1.4] outline-none"
     :style="editorStyle"
     placeholder="输入文字"
     spellcheck="false"
@@ -81,21 +81,3 @@ onMounted(async () => {
   textareaRef.value?.focus();
 });
 </script>
-
-<style lang="scss" scoped>
-.text-editor {
-  position: absolute;
-  z-index: 4;
-  min-width: 120px;
-  min-height: 28px;
-  padding: 2px 4px;
-  margin: 0;
-  line-height: 1.4;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px dashed #0ea5e9;
-  border-radius: 2px;
-  outline: none;
-  resize: both;
-  overflow: auto;
-}
-</style>

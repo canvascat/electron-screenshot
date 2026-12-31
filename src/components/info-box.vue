@@ -1,14 +1,29 @@
 <template>
-  <div class="capture-info__wrap" :style="wrapStyle">
-    <div class="capture-info__view">
-      <canvas ref="magnifierRef" :width="DW" :height="DH"></canvas>
-      <svg viewBox="0 0 120 88" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <div
+    class="pointer-events-none absolute z-6 w-[136px] rounded-md bg-slate-900/88 p-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+    :style="wrapStyle"
+  >
+    <div
+      class="relative mx-auto mb-1 h-[88px] w-[120px] overflow-hidden rounded-[3px] bg-slate-800"
+    >
+      <canvas
+        ref="magnifierRef"
+        class="block h-full w-full [image-rendering:pixelated]"
+        :width="DW"
+        :height="DH"
+      ></canvas>
+      <svg
+        class="absolute inset-0 opacity-90"
+        viewBox="0 0 120 88"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+      >
         <path d="M 1 1 H 119 V 87 H 1 Z" stroke="#38bdf8" stroke-width="1.5" />
         <path d="M 0 44 H 120" stroke="#38bdf8" stroke-width="1" />
         <path d="M 60 0 V 88" stroke="#38bdf8" stroke-width="1" />
       </svg>
     </div>
-    <div class="capture-info__p">
+    <div class="text-center text-[11px] leading-[1.45] text-slate-50 tabular-nums">
       <slot></slot>
     </div>
   </div>
@@ -81,47 +96,3 @@ onUnmounted(() => {
   drawMagnifier.cancel();
 });
 </script>
-
-<style lang="scss" scoped>
-.capture-info__wrap {
-  width: 136px;
-  padding: 6px;
-  border-radius: 6px;
-  background-color: rgba(15, 23, 42, 0.88);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-  position: absolute;
-  z-index: 6;
-  pointer-events: none;
-}
-
-.capture-info__view {
-  width: 120px;
-  height: 88px;
-  margin: 0 auto 4px;
-  position: relative;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #1e293b;
-
-  > canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-    image-rendering: pixelated;
-  }
-
-  > svg {
-    position: absolute;
-    inset: 0;
-    opacity: 0.9;
-  }
-}
-
-.capture-info__p {
-  color: #f8fafc;
-  font-size: 11px;
-  line-height: 1.45;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-</style>
